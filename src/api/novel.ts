@@ -53,8 +53,11 @@ export function encoding_display_name(encoding: string): string {
     }
 }
 
+export type BookFormat = 'txt' | 'epub';
+
 export type NovelMeta = {
     book_id: string,
+    format: BookFormat,
     progress: Record,
     num_chapters: number,
     cata: CataItem[],

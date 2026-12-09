@@ -12,6 +12,7 @@ type app_style = {
   font_weight: number,
   line_height: number,
   font_family: string,
+  reading_mode: 'paged' | 'scroll',
 }
 
 const style_store = useStyleStore();
@@ -31,7 +32,7 @@ function on_document_keydown(e: KeyboardEvent) {
 
 onBeforeMount(async () => {
   const setting = await invoke<app_style>("cfg_app_get_style", {});
-  style_store.set(setting.font_size, setting.font_weight, setting.font_family, setting.line_height);
+  style_store.set(setting.font_size, setting.font_weight, setting.font_family, setting.line_height, setting.reading_mode ?? 'paged');
 });
 
 onMounted(() => {

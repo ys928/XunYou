@@ -1,5 +1,6 @@
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
 
+mod book;
 mod config;
 mod novel;
 mod txt_encoding;

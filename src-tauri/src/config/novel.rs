@@ -22,7 +22,7 @@ pub struct Chapter {
     pub lines: Vec<Arc<str>>,
 }
 
-#[derive(Debug, Default, Clone, Deserialize, Serialize)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Progress {
     /// 章节索引
     pub chapter: u64,

@@ -6,9 +6,10 @@ use std::{
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 
+use crate::book::OpenedBook;
 use crate::config::novel::{
     add_nov_bookmark, add_nov_record, del_nov_bookmark, get_nov_bookmarks, get_nov_encoding,
-    get_nov_progress, set_nov_progress, Bookmark, Chapter, Progress,
+    get_nov_progress, set_nov_progress, Bookmark, BookFormat, Chapter, Progress,
 };
 use crate::txt_encoding::{self, EncodingPreview};
 
@@ -39,7 +40,15 @@ pub struct CataItem {
     idx: usize,
 }
 
-static OPENED_NOVEL: Mutex<Option<Novel>> = Mutex::new(None);
+static OPENED_BOOK: Mutex<Option<OpenedBook>> = Mutex::new(None);
+
+/// 以 TXT 会话执行操作；未打开书或当前是 EPUB 会话时返回错误
+fn with_txt_novel<T>(f: impl FnOnce(&Novel) -> Result<T, String>) -> Result<T, String> {
+    let novel = OPENED_BOOK.lock().unwrap();
+    let nov = novel.as_ref().ok_or("还没有打开该小说")?;
+    let txt = nov.as_txt().ok_or("EPUB 阅读将在后续版本支持该操作")?;
+    f(txt)
+}
 
 /// 打开文本格式小说内容
 #[tauri::command(async)]
@@ -79,8 +88,8 @@ pub fn novel_open_txt(filepath: &str, encoding: Option<String>) -> Result<OpenTx
     let book_id = add_nov_record(filepath, Some(&outcome.encoding));
     nov.book_id = book_id.clone();
 
-    let mut novel = OPENED_NOVEL.lock().unwrap();
-    *novel = Some(nov);
+    let mut novel = OPENED_BOOK.lock().unwrap();
+    *novel = Some(OpenedBook::Txt(nov));
 
     Ok(OpenTxtResult {
         status: "ok".to_string(),
@@ -128,36 +137,27 @@ fn parse_novel_text(nov_content: &str) -> Novel {
 /// 获取指定小说章节
 #[tauri::command(async)]
 pub fn novel_get_chapter(idx: usize) -> Result<Chapter, String> {
-    let novel = OPENED_NOVEL.lock().unwrap();
-    if novel.is_none() {
-        return Err("还没有打开该小说".to_string());
-    }
-
-    let nov = novel.as_ref().unwrap();
-
-    if nov.chapters.len() <= idx {
-        return Err("超出章节范围".to_string());
-    }
-    let chap = nov.chapters[idx].clone();
-    Ok(chap)
+    with_txt_novel(|nov| {
+        if nov.chapters.len() <= idx {
+            return Err("超出章节范围".to_string());
+        }
+        Ok(nov.chapters[idx].clone())
+    })
 }
 
 /// 获取小说阅读记录
 #[tauri::command(async)]
 pub fn novel_get_progress() -> Result<Progress, String> {
-    let novel = OPENED_NOVEL.lock().unwrap();
-    if novel.is_none() {
-        return Err("还没有打开该小说".to_string());
-    }
-    let nov = novel.as_ref().unwrap();
-    let rec = get_nov_progress(&nov.book_id)?;
-    Ok(rec)
+    let novel = OPENED_BOOK.lock().unwrap();
+    let nov = novel.as_ref().ok_or("还没有打开该小说")?;
+    Ok(get_nov_progress(nov.book_id())?)
 }
 
 /// 打开小说所需的全部元数据，一次 IPC 返回，避免前端串行多次往返
 #[derive(Debug, Clone, Serialize)]
 pub struct NovelMeta {
     pub book_id: String,
+    pub format: BookFormat,
     pub progress: Progress,
     pub num_chapters: usize,
     pub cata: Vec<CataItem>,
@@ -167,13 +167,48 @@ pub struct NovelMeta {
 
 #[tauri::command(async)]
 pub fn novel_get_meta() -> Result<NovelMeta, String> {
-    let novel = OPENED_NOVEL.lock().unwrap();
-    let nov = novel.as_ref().ok_or("还没有打开该小说")?;
-    Ok(NovelMeta {
-        book_id: nov.book_id.clone(),
-        progress: get_nov_progress(&nov.book_id)?,
-        num_chapters: nov.chapters.len(),
-        cata: nov
+    with_txt_novel(|nov| {
+        Ok(NovelMeta {
+            book_id: nov.book_id.clone(),
+            format: BookFormat::Txt,
+            progress: get_nov_progress(&nov.book_id)?,
+            num_chapters: nov.chapters.len(),
+            cata: nov
+                .chapters
+                .iter()
+                .enumerate()
+                .map(|(idx, c)| CataItem {
+                    title: c.title.clone(),
+                    idx,
+                })
+                .collect(),
+            bookmarks: get_nov_bookmarks(&nov.book_id),
+            chapter_line_counts: nov.chapters.iter().map(|c| c.lines.len()).collect(),
+        })
+    })
+}
+
+#[tauri::command(async)]
+pub fn novel_get_num_chapters() -> Result<usize, String> {
+    with_txt_novel(|nov| Ok(nov.chapters.len()))
+}
+
+/// 各章段落行数，用于按当前页容量估算全书剩余页数
+#[tauri::command(async)]
+pub fn novel_get_chapter_line_counts() -> Result<Vec<usize>, String> {
+    with_txt_novel(|nov| {
+        Ok(nov
+            .chapters
+            .iter()
+            .map(|c| c.lines.len())
+            .collect())
+    })
+}
+
+#[tauri::command(async)]
+pub fn novel_get_cata() -> Result<Vec<CataItem>, String> {
+    with_txt_novel(|nov| {
+        Ok(nov
             .chapters
             .iter()
             .enumerate()
@@ -181,94 +216,39 @@ pub fn novel_get_meta() -> Result<NovelMeta, String> {
                 title: c.title.clone(),
                 idx,
             })
-            .collect(),
-        bookmarks: get_nov_bookmarks(&nov.book_id),
-        chapter_line_counts: nov.chapters.iter().map(|c| c.lines.len()).collect(),
+            .collect())
     })
 }
 
 #[tauri::command(async)]
-pub fn novel_get_num_chapters() -> Result<usize, String> {
-    let novel = OPENED_NOVEL.lock().unwrap();
-    if novel.is_none() {
-        return Err("还没有打开该小说".to_string());
-    }
-    return Ok(novel.as_ref().unwrap().chapters.len());
-}
-
-/// 各章段落行数，用于按当前页容量估算全书剩余页数
-#[tauri::command(async)]
-pub fn novel_get_chapter_line_counts() -> Result<Vec<usize>, String> {
-    let novel = OPENED_NOVEL.lock().unwrap();
-    if novel.is_none() {
-        return Err("还没有打开该小说".to_string());
-    }
-    Ok(novel
-        .as_ref()
-        .unwrap()
-        .chapters
-        .iter()
-        .map(|c| c.lines.len())
-        .collect())
-}
-
-#[tauri::command(async)]
-pub fn novel_get_cata() -> Result<Vec<CataItem>, String> {
-    let novel = OPENED_NOVEL.lock().unwrap();
-    if novel.is_none() {
-        return Err("还没有打开该小说".to_string());
-    }
-    let mut cata = Vec::new();
-    for (idx, c) in novel.as_ref().unwrap().chapters.iter().enumerate() {
-        cata.push(CataItem {
-            title: c.title.clone(),
-            idx,
-        });
-    }
-    Ok(cata)
-}
-
-#[tauri::command(async)]
 pub fn novel_get_bookmark() -> Result<Vec<Bookmark>, String> {
-    let novel = OPENED_NOVEL.lock().unwrap();
-    if novel.is_none() {
-        return Err("还没有打开该小说".to_string());
-    }
-    let bookmarks = get_nov_bookmarks(&novel.as_ref().unwrap().book_id);
-    Ok(bookmarks)
+    let novel = OPENED_BOOK.lock().unwrap();
+    let nov = novel.as_ref().ok_or("还没有打开该小说")?;
+    Ok(get_nov_bookmarks(nov.book_id()))
 }
 
 #[tauri::command(async)]
 pub fn novel_add_bookmark(mark: Bookmark) -> Result<(), String> {
-    let mut novel = OPENED_NOVEL.lock().unwrap();
-    if novel.is_none() {
-        return Err("还没有打开该小说".to_string());
-    }
-    let nov = novel.as_mut().unwrap();
-    add_nov_bookmark(nov.book_id.as_str(), mark);
+    let novel = OPENED_BOOK.lock().unwrap();
+    let nov = novel.as_ref().ok_or("还没有打开该小说")?;
+    add_nov_bookmark(nov.book_id(), mark);
     Ok(())
 }
 
 #[tauri::command(async)]
 pub fn novel_del_bookmark(id: String) -> Result<(), String> {
-    let novel = OPENED_NOVEL.lock().unwrap();
-    if novel.is_none() {
-        return Err("还没有打开该小说".to_string());
-    }
-    let nov = novel.as_ref().unwrap();
-    del_nov_bookmark(&nov.book_id, &id);
+    let novel = OPENED_BOOK.lock().unwrap();
+    let nov = novel.as_ref().ok_or("还没有打开该小说")?;
+    del_nov_bookmark(nov.book_id(), &id);
     Ok(())
 }
 
 /// 保存小说记录
 #[tauri::command(async)]
 pub fn novel_set_progress(record: Progress) -> Result<(), String> {
-    let novel = OPENED_NOVEL.lock().unwrap();
-    if novel.is_none() {
-        return Err("还没有打开该小说".to_string());
-    }
-    let nov = novel.as_ref().unwrap();
-    set_nov_progress(&nov.book_id, record)?;
+    let novel = OPENED_BOOK.lock().unwrap();
+    let nov = novel.as_ref().ok_or("还没有打开该小说")?;
+    set_nov_progress(nov.book_id(), record)?;
     Ok(())
 }
 
