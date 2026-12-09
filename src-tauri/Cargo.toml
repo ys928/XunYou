@@ -1,6 +1,8 @@
 [package]
 name = "xunyou"
-version = "2.2.5"
+# The real version lives in ../package.json; tauri.conf.json points to it
+# ("version": "../package.json") and tauri-build injects it at build time.
+version = "0.0.0"
 description = "xunyou"
 authors = ["ys928"]
 license = "MIT"
