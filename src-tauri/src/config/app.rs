@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{get_config, with_config};
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct AppInfo {
     pub left_panel_status: bool,  //左面板是否展开
     pub right_panel_status: bool, //右面板是否展开

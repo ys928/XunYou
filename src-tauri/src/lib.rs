@@ -7,6 +7,7 @@ mod txt_encoding;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     config::init_log();
+    config::init_config_cache();
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -37,6 +38,12 @@ pub fn run() {
             novel::novel_del_bookmark,
             novel::novel_set_progress,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running tauri application")
+        .run(|_app, event| {
+            // 退出前把防抖中未落盘的配置（如阅读进度）强制写盘
+            if let tauri::RunEvent::Exit = event {
+                config::flush_config();
+            }
+        });
 }

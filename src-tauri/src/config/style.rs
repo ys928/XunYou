@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{get_config, with_config};
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct StyleInfo {
     pub font_size: u32,      //字体大小
     pub font_weight: u32,    //字体粗细

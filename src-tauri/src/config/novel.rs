@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
-use super::{get_config, with_config};
+use super::{get_config, with_config, with_config_deferred};
 
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]
 pub struct Bookmark {
@@ -97,9 +97,9 @@ pub fn cfg_nov_del_record(path: &str) {
     });
 }
 
-/// 记录小说的阅读进度
+/// 记录小说的阅读进度（高频写：只更新内存缓存，防抖落盘）
 pub fn set_nov_progress(path: &str, record: Progress) -> Result<(), String> {
-    with_config(|cfg| {
+    with_config_deferred(|cfg| {
         let nov = cfg.record.iter_mut().find(|r| r.path == path);
         match nov {
             Some(nov) => nov.record = record,
