@@ -1,17 +1,12 @@
 <script setup lang="ts">
-import { Ref, ref, onMounted, onUnmounted, nextTick, reactive, watch, shallowRef } from 'vue';
+import { Ref, ref, computed, onMounted, onUnmounted, nextTick, reactive, watch, shallowRef } from 'vue';
 import { useNovelStore } from '../../store/novel';
 import { useStyleStore } from '../../store/style';
 import { useShowStore } from '../../store/show';
 import { Bookmark } from '../../api/novel';
 import { ElMessage, ElInput, ElDialog, ElButton } from 'element-plus';
-import {
-	ReaderPage,
-	calcBookPager,
-	emptyPage,
-	findPageByLine,
-	paginateChapter,
-} from '../../reader/paginate';
+import { ReaderPage, calcBookPager, emptyPage, findPageByLine, paginateChapter } from '../../reader/paginate';
+import { findEpubPageByCfi, paginateEpubChapter } from '../../reader/epubPaginate';
 
 const FLIP_MS = 720;
 const RESIZE_WAIT_MS = 200;
@@ -42,19 +37,20 @@ const bookmark: Bookmark = reactive({
 	id: '',
 	chapter: 0,
 	line: 0,
-	label: "",
+	label: '',
 	datetime: '',
 	content: '',
+	cfi: null as string | null,
 });
 
 let p_div: EventTarget | null;
 
 type PageView = {
-	page: ReaderPage
-	pageNo: number
-	remaining: number
-	chapterPages: number
-}
+	page: ReaderPage;
+	pageNo: number;
+	remaining: number;
+	chapterPages: number;
+};
 
 const pages = shallowRef<ReaderPage[]>([]);
 const pageIndex = ref(0);
@@ -86,6 +82,19 @@ let lastBookH = 0;
 let flipWaitToken = 0;
 let wheelAcc = 0;
 let wheelResetTimer: number | undefined;
+// EPUB 翻章时由 turnToAdjacentChapter 自行重建，避免 show_html watch 与翻转流程竞态
+let suppressHtmlWatch = false;
+
+// EPUB 分页：每页起始位置的 CFI（与 pages 一一对应）
+const epub_page_cfis = ref<Array<string | null>>([]);
+
+const chapter_title = computed(() => {
+	if (novel_store.format === 'epub') {
+		const item = novel_store.cata.find((c) => c.idx === novel_store.cur_ch_idx);
+		return item?.title || novel_store.name;
+	}
+	return novel_store.show_chapter.title;
+});
 
 function isTypingTarget(target: EventTarget | null): boolean {
 	if (!(target instanceof HTMLElement)) return false;
@@ -95,8 +104,8 @@ function isTypingTarget(target: EventTarget | null): boolean {
 onMounted(async () => {
 	novel_store.set_jump_fun(fun_jump);
 
-	document.addEventListener("click", on_document_click);
-	document.addEventListener("keydown", on_keydown);
+	document.addEventListener('click', on_document_click);
+	document.addEventListener('keydown', on_keydown);
 
 	const target = ref_book.value || ref_stage.value;
 	if (target) {
@@ -119,11 +128,20 @@ onMounted(async () => {
 		});
 		resizeObserver.observe(target);
 	}
+
+	// 模式切换 / 已开书状态下挂载：按当前进度重建（滚动 ↔ 分页切换保持位置）
+	if (novel_store.isopen) {
+		if (novel_store.format === 'epub') {
+			await rebuildEpubFresh();
+		} else {
+			await rebuildPages(novel_store.cur_line_idx);
+		}
+	}
 });
 
 onUnmounted(() => {
-	document.removeEventListener("click", on_document_click);
-	document.removeEventListener("keydown", on_keydown);
+	document.removeEventListener('click', on_document_click);
+	document.removeEventListener('keydown', on_keydown);
 	resizeObserver?.disconnect();
 	if (resizeTimer) clearTimeout(resizeTimer);
 	if (wheelResetTimer) clearTimeout(wheelResetTimer);
@@ -145,17 +163,40 @@ async function on_keydown(e: KeyboardEvent) {
 	}
 }
 
-watch(() => style_store.style, () => {
-	if (!novel_store.isopen) return;
-	scheduleRebuild(frontView.value.page.startLine ?? novel_store.cur_line_idx);
-}, { deep: true });
+watch(
+	() => style_store.style,
+	() => {
+		if (!novel_store.isopen) return;
+		scheduleRebuild(frontView.value.page.startLine ?? novel_store.cur_line_idx);
+	},
+	{ deep: true },
+);
 
-watch(() => novel_store.isopen, (open) => {
-	if (!open) {
-		pages.value = [];
-		pageIndex.value = 0;
-	}
-});
+watch(
+	() => novel_store.isopen,
+	(open) => {
+		if (!open) {
+			pages.value = [];
+			pageIndex.value = 0;
+			epub_page_cfis.value = [];
+		}
+	},
+);
+
+// EPUB：章节 HTML 更新（翻章 / 跳转 / 书签恢复）后按恢复位置重建分页
+watch(
+	() => novel_store.show_html,
+	() => {
+		if (novel_store.format !== 'epub') return;
+		if (suppressHtmlWatch || turning || flipping.value) {
+			needsRebuild = true;
+			return;
+		}
+		void nextTick().then(() => {
+			void rebuildEpubFresh();
+		});
+	},
+);
 
 function metrics() {
 	const body = ref_body.value;
@@ -205,6 +246,24 @@ async function buildPages(): Promise<ReaderPage[]> {
 	box.style.lineHeight = style_store.style.lineHeight;
 	box.style.fontFamily = style_store.style.fontFamily;
 	box.style.fontWeight = String(style_store.style.fontWeight);
+	if (novel_store.format === 'epub') {
+		// EPUB：章内 HTML 按可视高度切片，每页一个 html 块
+		box.classList.add('epub-body');
+		const res = paginateEpubChapter(
+			box,
+			novel_store.show_html,
+			pageHeight,
+			contentWidth,
+			novel_store.cur_ch_idx,
+			chapter_title.value,
+		);
+		box.classList.remove('epub-body');
+		box.innerHTML = '';
+		pages.value = res.pages;
+		epub_page_cfis.value = res.startCfis;
+		return res.pages;
+	}
+	box.classList.remove('epub-body');
 	const built = paginateChapter(
 		ref_measure.value,
 		novel_store.show_chapter.title,
@@ -216,16 +275,18 @@ async function buildPages(): Promise<ReaderPage[]> {
 }
 
 function makeView(index: number, chapterPages: number, chapterIdx: number): PageView {
-	const page = pages.value[index] ?? emptyPage(novel_store.show_chapter.title);
+	const page = pages.value[index] ?? emptyPage(chapter_title.value);
+	if (novel_store.format === 'epub') {
+		return {
+			page,
+			pageNo: index + 1,
+			remaining: Math.max(0, novel_store.spine_count - chapterIdx - 1),
+			chapterPages,
+		};
+	}
 	const paras = novel_store.show_chapter.lines.length;
 	const parasPerPage = chapterPages > 0 ? Math.max(paras / chapterPages, 1 / chapterPages) : metrics().linesPerPage;
-	const book = calcBookPager(
-		chapterIdx,
-		index,
-		chapterPages,
-		novel_store.chapter_line_counts,
-		parasPerPage,
-	);
+	const book = calcBookPager(chapterIdx, index, chapterPages, novel_store.chapter_line_counts, parasPerPage);
 	return {
 		page,
 		pageNo: index + 1,
@@ -235,10 +296,20 @@ function makeView(index: number, chapterPages: number, chapterIdx: number): Page
 }
 
 function syncPagerStore(view: PageView) {
+	if (novel_store.format === 'epub') {
+		novel_store.set_pager_state({
+			chapterPage: view.pageNo,
+			chapterPageCount: view.chapterPages,
+			remainingPages: 0,
+			bookPage: novel_store.cur_ch_idx + 1,
+			bookPages: Math.max(novel_store.spine_count, 1),
+		});
+		recordEpubPosition();
+		return;
+	}
 	const paras = novel_store.show_chapter.lines.length;
-	const parasPerPage = view.chapterPages > 0
-		? Math.max(paras / view.chapterPages, 1 / view.chapterPages)
-		: metrics().linesPerPage;
+	const parasPerPage =
+		view.chapterPages > 0 ? Math.max(paras / view.chapterPages, 1 / view.chapterPages) : metrics().linesPerPage;
 	const book = calcBookPager(
 		novel_store.cur_ch_idx,
 		Math.max(0, view.pageNo - 1),
@@ -257,9 +328,28 @@ function syncPagerStore(view: PageView) {
 	keepLineOnRebuild = view.page.startLine;
 }
 
+// EPUB 分页：把当前页换算为 CFI 并持久化；同时写入待恢复位置，
+// 供切回滚动模式时恢复同一逻辑位置
+function recordEpubPosition() {
+	const cfi = epub_page_cfis.value[pageIndex.value] || null;
+	if (!cfi) return;
+	novel_store.epub_restore = cfi;
+	novel_store.set_epub_cfi(cfi);
+}
+
 async function rebuildPages(targetLine?: number) {
 	const built = await buildPages();
 	if (!built.length) return;
+	if (novel_store.format === 'epub') {
+		// 重排（窗口/样式变化）时保持当前页码
+		const idx = Math.min(pageIndex.value, built.length - 1);
+		pageIndex.value = idx;
+		const view = makeView(idx, built.length, novel_store.cur_ch_idx);
+		frontView.value = view;
+		underView.value = view;
+		syncPagerStore(view);
+		return;
+	}
 	const line = targetLine ?? novel_store.cur_line_idx ?? 0;
 	const idx = findPageByLine(built, line);
 	pageIndex.value = idx;
@@ -267,6 +357,23 @@ async function rebuildPages(targetLine?: number) {
 	frontView.value = view;
 	underView.value = view;
 	keepLineOnRebuild = view.page.startLine;
+	syncPagerStore(view);
+}
+
+// EPUB：重建分页并按「待恢复 CFI → 当前进度 CFI」定位页码
+async function rebuildEpubFresh() {
+	const built = await buildPages();
+	if (!built.length) return;
+	const restore = novel_store.consume_epub_restore();
+	const target = restore || novel_store.epub_cfi || '';
+	let idx = 0;
+	if (target) {
+		idx = Math.min(findEpubPageByCfi(epub_page_cfis.value, target), built.length - 1);
+	}
+	pageIndex.value = idx;
+	const view = makeView(idx, built.length, novel_store.cur_ch_idx);
+	frontView.value = view;
+	underView.value = view;
 	syncPagerStore(view);
 }
 
@@ -320,19 +427,23 @@ async function applyFlip(dir: 'next' | 'prev', dest: PageView) {
 }
 
 async function turnToAdjacentChapter(dir: 'next' | 'prev') {
-	const moved = dir === 'next'
-		? await novel_store.next_chapter()
-		: await novel_store.prev_chapter();
-	if (!moved) {
-		ElMessage.warning(dir === 'next' ? '已经到最后一页了' : '已经是第一页了');
-		return;
+	// EPUB 翻章会触发 show_html watch，这里自行重建并翻转，避免双重重建打断动画
+	suppressHtmlWatch = true;
+	try {
+		const moved = dir === 'next' ? await novel_store.next_chapter() : await novel_store.prev_chapter();
+		if (!moved) {
+			ElMessage.warning(dir === 'next' ? '已经到最后一页了' : '已经是第一页了');
+			return;
+		}
+		const built = await buildPages();
+		const idx = dir === 'next' ? 0 : Math.max(0, built.length - 1);
+		pageIndex.value = idx;
+		const dest = makeView(idx, built.length, novel_store.cur_ch_idx);
+		await applyFlip(dir, dest);
+		syncPagerStore(dest);
+	} finally {
+		suppressHtmlWatch = false;
 	}
-	const built = await buildPages();
-	const idx = dir === 'next' ? 0 : Math.max(0, built.length - 1);
-	pageIndex.value = idx;
-	const dest = makeView(idx, built.length, novel_store.cur_ch_idx);
-	await applyFlip(dir, dest);
-	syncPagerStore(dest);
 }
 
 async function turnPage(dir: 'next' | 'prev') {
@@ -402,8 +513,27 @@ async function turnPage(dir: 'next' | 'prev') {
 	}
 }
 
+function setEpubPage(built: ReaderPage[], idx: number) {
+	const i = Math.min(Math.max(idx, 0), built.length - 1);
+	pageIndex.value = i;
+	const view = makeView(i, built.length, novel_store.cur_ch_idx);
+	frontView.value = view;
+	underView.value = view;
+	syncPagerStore(view);
+}
+
 async function fun_jump(cur_chapter: number, cur_line: number) {
 	show_store.set_prompt(false);
+	if (novel_store.format === 'epub') {
+		if (novel_store.cur_ch_idx === cur_chapter) {
+			// 同章跳转：直接回本章首页
+			setEpubPage(pages.value, 0);
+		} else {
+			// 跨章跳转：show_html watch 会重建并按恢复位置定位
+			await novel_store.set_show_chapter(cur_chapter);
+		}
+		return;
+	}
 	keepLineOnRebuild = cur_line;
 	await novel_store.set_show_chapter(cur_chapter);
 	await nextTick();
@@ -430,8 +560,8 @@ function on_wheel(e: WheelEvent) {
 
 function on_context_menu(e: MouseEvent) {
 	if (!dev_menu.value) return;
-	dev_menu.value.style.left = e.pageX + "px";
-	dev_menu.value.style.top = e.pageY + "px";
+	dev_menu.value.style.left = e.pageX + 'px';
+	dev_menu.value.style.top = e.pageY + 'px';
 	is_show_menu.value = true;
 	p_div = e.target;
 }
@@ -442,12 +572,26 @@ function on_turn_click(dir: 'next' | 'prev') {
 }
 
 async function fun_add_bookmark() {
-	const host = (p_div instanceof HTMLElement) ? p_div.closest('.line') as HTMLElement | null : null;
+	if (novel_store.format === 'epub') {
+		// EPUB：以当前页起始 CFI 定位（分页粒度），内容取选中文本或章节标题
+		const sel = (window.getSelection()?.toString() || '').trim();
+		bookmark.id = generateUUID();
+		bookmark.chapter = novel_store.cur_ch_idx;
+		bookmark.line = 0;
+		bookmark.datetime = getCurrentDateTime();
+		bookmark.content = sel.slice(0, 50) || chapter_title.value;
+		bookmark.label = '';
+		bookmark.cfi = novel_store.epub_cfi || null;
+		is_show_menu.value = false;
+		show_edit_remark.value = true;
+		return;
+	}
+	const host = p_div instanceof HTMLElement ? (p_div.closest('.line') as HTMLElement | null) : null;
 	const attr = host?.dataset.line;
 	const cur_p = attr !== undefined ? Number(attr) : -1;
 	if (cur_p < 0 || Number.isNaN(cur_p)) {
 		is_show_menu.value = false;
-		ElMessage.info("右键到指定的内容才可添加标签");
+		ElMessage.info('右键到指定的内容才可添加标签');
 		return;
 	}
 	bookmark.id = generateUUID();
@@ -455,6 +599,7 @@ async function fun_add_bookmark() {
 	bookmark.line = cur_p;
 	bookmark.datetime = getCurrentDateTime();
 	bookmark.content = (novel_store.show_chapter.lines[cur_p] || '').trim();
+	bookmark.cfi = null;
 	show_edit_remark.value = true;
 	is_show_menu.value = false;
 }
@@ -472,8 +617,8 @@ function getCurrentDateTime() {
 
 function generateUUID() {
 	return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
-		const r = Math.random() * 16 | 0,
-			v = c === 'x' ? r : (r & 0x3 | 0x8);
+		const r = (Math.random() * 16) | 0,
+			v = c === 'x' ? r : (r & 0x3) | 0x8;
 		return v.toString(16);
 	});
 }
@@ -485,7 +630,7 @@ function onNegativeClick() {
 
 async function onPositiveClick() {
 	await novel_store.add_bookmark(bookmark);
-	bookmark.label = "";
+	bookmark.label = '';
 	ElMessage.success('成功添加书签!');
 	show_edit_remark.value = false;
 }
@@ -499,17 +644,13 @@ async function onPositiveClick() {
 				<div class="sheet under">
 					<div class="sheet-inner">
 						<div class="running-head">{{ underView.page.title }}</div>
-						<div class="sheet-body" :style="style_store.style">
+						<div class="sheet-body" :class="{ 'epub-body': novel_store.format === 'epub' }" :style="style_store.style">
 							<template v-for="(block, i) in underView.page.blocks" :key="'u' + i">
 								<div v-if="block.kind === 'title'" class="title">{{ block.text }}</div>
-								<div
-									v-else
-									class="line"
-									:class="{ continued: block.continued }"
-									:data-line="block.lineIndex"
-								>
-{{ block.text }}
-</div>
+								<div v-else-if="block.kind === 'html'" v-html="block.text" />
+								<div v-else class="line" :class="{ continued: block.continued }" :data-line="block.lineIndex">
+									{{ block.text }}
+								</div>
 							</template>
 						</div>
 						<div class="running-foot">
@@ -532,17 +673,18 @@ async function onPositiveClick() {
 					<div class="face front">
 						<div class="sheet-inner" ref="ref_div_content" @contextmenu="on_context_menu">
 							<div class="running-head">{{ frontView.page.title }}</div>
-							<div class="sheet-body" ref="ref_body" :style="style_store.style">
+							<div
+								class="sheet-body"
+								ref="ref_body"
+								:class="{ 'epub-body': novel_store.format === 'epub' }"
+								:style="style_store.style"
+							>
 								<template v-for="(block, i) in frontView.page.blocks" :key="'f' + i">
 									<div v-if="block.kind === 'title'" class="title">{{ block.text }}</div>
-									<div
-										v-else
-										class="line"
-										:class="{ continued: block.continued }"
-										:data-line="block.lineIndex"
-									>
-{{ block.text }}
-</div>
+									<div v-else-if="block.kind === 'html'" v-html="block.text" />
+									<div v-else class="line" :class="{ continued: block.continued }" :data-line="block.lineIndex">
+										{{ block.text }}
+									</div>
 								</template>
 							</div>
 							<div class="running-foot">
@@ -560,12 +702,7 @@ async function onPositiveClick() {
 			</div>
 			<div class="edge-cover" />
 		</div>
-		<div
-			class="pager-measure"
-			ref="ref_measure"
-			:style="style_store.style"
-			aria-hidden="true"
-		/>
+		<div class="pager-measure" ref="ref_measure" :style="style_store.style" aria-hidden="true" />
 		<div class="ctx-menu" ref="dev_menu" v-show="is_show_menu">
 			<div class="item" @click="fun_add_bookmark">添加书签</div>
 		</div>
@@ -702,12 +839,7 @@ async function onPositiveClick() {
 	pointer-events: none;
 	opacity: 0;
 	transition: none;
-	background: linear-gradient(
-		90deg,
-		transparent 0%,
-		transparent 72%,
-		rgba(0, 0, 0, 0.22) 100%
-	);
+	background: linear-gradient(90deg, transparent 0%, transparent 72%, rgba(0, 0, 0, 0.22) 100%);
 }
 
 .sheet.flip.is-flipping:not(.no-anim) .fold-glint {
@@ -715,21 +847,14 @@ async function onPositiveClick() {
 }
 
 .sheet.flip.dir-prev .fold-glint {
-	background: linear-gradient(
-		270deg,
-		transparent 0%,
-		transparent 72%,
-		rgba(0, 0, 0, 0.22) 100%
-	);
+	background: linear-gradient(270deg, transparent 0%, transparent 72%, rgba(0, 0, 0, 0.22) 100%);
 }
 
 .sheet-inner {
 	display: flex;
 	flex-direction: column;
 	height: 100%;
-	background:
-		linear-gradient(90deg, rgba(0, 0, 0, 0.045) 0, transparent 14px),
-		var(--page-bg);
+	background: linear-gradient(90deg, rgba(0, 0, 0, 0.045) 0, transparent 14px), var(--page-bg);
 }
 
 .running-head {
@@ -810,6 +935,85 @@ async function onPositiveClick() {
 			background: var(--selected-color);
 			line-height: normal;
 		}
+	}
+}
+
+// EPUB 章内切片排版（分页模式下与 EpubView 滚动排版保持一致）
+@mixin epub-content {
+	:deep(p) {
+		margin: 0.8em 0;
+		text-indent: 2em;
+		word-break: break-word;
+	}
+
+	:deep(h1),
+	:deep(h2),
+	:deep(h3),
+	:deep(h4),
+	:deep(h5),
+	:deep(h6) {
+		margin: 1.2em 0 0.6em;
+		text-align: center;
+		font-weight: inherit;
+		color: var(--text-c3);
+	}
+
+	:deep(img) {
+		max-width: 100%;
+		height: auto;
+		display: block;
+		margin: 1em auto;
+	}
+
+	:deep(blockquote) {
+		margin: 1em 2em;
+		opacity: 0.9;
+	}
+
+	:deep(ol),
+	:deep(ul) {
+		margin: 0.8em 0;
+		padding-left: 2em;
+	}
+
+	:deep(a) {
+		color: inherit;
+		text-decoration: underline;
+		cursor: default;
+	}
+
+	:deep(table) {
+		border-collapse: collapse;
+		margin: 1em 0;
+	}
+
+	:deep(td),
+	:deep(th) {
+		border: 1px solid var(--border-subtle);
+		padding: 4px 8px;
+	}
+
+	:deep(hr) {
+		border: none;
+		border-top: 1px solid var(--border-subtle);
+		margin: 1.5em auto;
+		width: 60%;
+	}
+
+	::selection {
+		background: var(--selected-color);
+	}
+}
+
+.sheet-body {
+	&.epub-body {
+		@include epub-content;
+	}
+}
+
+.pager-measure {
+	&.epub-body {
+		@include epub-content;
 	}
 }
 

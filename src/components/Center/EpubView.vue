@@ -21,7 +21,7 @@ let saveTimer: number | undefined;
 let programmaticScroll = false;
 
 const chapter_title = computed(() => {
-	const item = novel_store.cata.find(c => c.idx === novel_store.cur_ch_idx);
+	const item = novel_store.cata.find((c) => c.idx === novel_store.cur_ch_idx);
 	return item?.title || novel_store.name;
 });
 
@@ -56,11 +56,18 @@ onUnmounted(() => {
 	document.removeEventListener('click', on_document_click);
 	document.removeEventListener('keydown', on_keydown);
 	if (saveTimer) clearTimeout(saveTimer);
+	// 切换阅读模式 / 关闭时冲刷当前位置，保证滚动 → 分页切换不丢进度
+	if (novel_store.isopen && novel_store.format === 'epub') {
+		compute_and_save_cfi();
+	}
 });
 
-watch(() => novel_store.show_html, () => {
-	void nextTick().then(() => restore_pending());
-});
+watch(
+	() => novel_store.show_html,
+	() => {
+		void nextTick().then(() => restore_pending());
+	},
+);
 
 // 章节内容更新后：优先恢复待恢复 CFI（打开续读/跳转书签），否则回到顶部
 async function restore_pending() {
@@ -108,15 +115,14 @@ function current_cfi(): string | null {
 	if (!root || !sc || !novel_store.isopen) return null;
 	const scTop = sc.getBoundingClientRect().top;
 	const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-		acceptNode: (n) =>
-			n.textContent && n.textContent.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT,
+		acceptNode: (n) => (n.textContent && n.textContent.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
 	});
 	while (walker.nextNode()) {
 		const t = walker.currentNode as Text;
 		const range = document.createRange();
 		range.selectNodeContents(t);
 		const rects = Array.from(range.getClientRects());
-		if (rects.some(r => r.height > 0 && r.bottom > scTop + 1)) {
+		if (rects.some((r) => r.height > 0 && r.bottom > scTop + 1)) {
 			const inner = build_cfi(root, t, 0, novel_store.cur_ch_idx);
 			return inner;
 		}
@@ -135,7 +141,7 @@ function on_scroll() {
 	saveTimer = window.setTimeout(() => compute_and_save_cfi(), SAVE_DEBOUNCE_MS);
 }
 
-// 键盘：滚动到边界时切换章节（滚动阅读为主路径）
+// 键盘：滚动到边界时切换章节（滚动阅读为主路径），章内按键滚动
 function on_keydown(e: KeyboardEvent) {
 	if (!novel_store.isopen || novel_store.format !== 'epub') return;
 	if (isTypingTarget(e.target)) return;
@@ -144,12 +150,34 @@ function on_keydown(e: KeyboardEvent) {
 	if (!sc) return;
 	const atBottom = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2;
 	const atTop = sc.scrollTop <= 2;
-	if (['ArrowRight', 'PageDown'].includes(e.key) && atBottom) {
+	if (['ArrowRight', 'PageDown'].includes(e.key)) {
 		e.preventDefault();
-		void novel_store.next_chapter();
-	} else if (['ArrowLeft', 'PageUp'].includes(e.key) && atTop) {
+		if (atBottom) {
+			void novel_store.next_chapter();
+		} else {
+			sc.scrollBy({ top: sc.clientHeight * 0.9 });
+		}
+	} else if (['ArrowLeft', 'PageUp'].includes(e.key)) {
 		e.preventDefault();
-		void novel_store.prev_chapter();
+		if (atTop) {
+			void novel_store.prev_chapter();
+		} else {
+			sc.scrollBy({ top: -sc.clientHeight * 0.9 });
+		}
+	} else if (e.key === 'ArrowDown') {
+		e.preventDefault();
+		if (atBottom) {
+			void novel_store.next_chapter();
+		} else {
+			sc.scrollBy({ top: 64 });
+		}
+	} else if (e.key === 'ArrowUp') {
+		e.preventDefault();
+		if (atTop) {
+			void novel_store.prev_chapter();
+		} else {
+			sc.scrollBy({ top: -64 });
+		}
 	}
 }
 
@@ -186,8 +214,8 @@ function getCurrentDateTime() {
 
 function generateUUID() {
 	return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
-		const r = Math.random() * 16 | 0;
-		const v = c === 'x' ? r : (r & 0x3 | 0x8);
+		const r = (Math.random() * 16) | 0;
+		const v = c === 'x' ? r : (r & 0x3) | 0x8;
 		return v.toString(16);
 	});
 }
@@ -229,11 +257,7 @@ function on_negative_click() {
 <template>
 	<div class="EpubView">
 		<div class="epub-stage" v-show="novel_store.isopen">
-			<div
-				class="epub-scroller"
-				ref="scroller"
-				@scroll="on_scroll"
-			>
+			<div class="epub-scroller" ref="scroller" @scroll="on_scroll">
 				<div class="epub-page">
 					<div class="epub-chapter-title">{{ chapter_title }}</div>
 					<div
@@ -310,7 +334,12 @@ function on_negative_click() {
 		word-break: break-word;
 	}
 
-	:deep(h1), :deep(h2), :deep(h3), :deep(h4), :deep(h5), :deep(h6) {
+	:deep(h1),
+	:deep(h2),
+	:deep(h3),
+	:deep(h4),
+	:deep(h5),
+	:deep(h6) {
 		margin: 1.2em 0 0.6em;
 		text-align: center;
 		font-weight: inherit;
@@ -329,7 +358,8 @@ function on_negative_click() {
 		opacity: 0.9;
 	}
 
-	:deep(ol), :deep(ul) {
+	:deep(ol),
+	:deep(ul) {
 		margin: 0.8em 0;
 		padding-left: 2em;
 	}
@@ -345,7 +375,8 @@ function on_negative_click() {
 		margin: 1em 0;
 	}
 
-	:deep(td), :deep(th) {
+	:deep(td),
+	:deep(th) {
 		border: 1px solid var(--border-subtle);
 		padding: 4px 8px;
 	}

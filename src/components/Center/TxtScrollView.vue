@@ -1,0 +1,346 @@
+<script setup lang="ts">
+import { Ref, computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import { useNovelStore } from '../../store/novel';
+import { useStyleStore } from '../../store/style';
+import { useShowStore } from '../../store/show';
+import { Bookmark } from '../../api/novel';
+import { ElMessage, ElInput, ElDialog, ElButton } from 'element-plus';
+
+const SAVE_DEBOUNCE_MS = 500;
+const TOP_MARGIN_PX = 8;
+const ARROW_STEP_PX = 64;
+const PAGE_STEP_RATIO = 0.9;
+
+const novel_store = useNovelStore();
+const style_store = useStyleStore();
+const show_store = useShowStore();
+
+const scroller = ref() as Ref<HTMLElement>;
+
+let saveTimer: number | undefined;
+let programmaticScroll = false;
+// 待恢复的行号（打开续读 / 目录、书签跳转时置位）；负值表示恢复到章末
+let pending_line: number | null = null;
+
+const chapter_title = computed(() => novel_store.show_chapter.title || '未命名章节');
+
+// ---- 书签（右键添加） ----
+const dev_menu = ref() as Ref<HTMLElement>;
+const is_show_menu = ref(false);
+const show_edit_remark = ref(false);
+const bookmark_form = reactive({
+	id: '',
+	chapter: 0,
+	line: 0,
+	label: '',
+	datetime: '',
+	content: '',
+	cfi: null as string | null,
+});
+
+function on_document_click(e: MouseEvent) {
+	if (dev_menu.value && !dev_menu.value.contains(e.target as Node)) {
+		is_show_menu.value = false;
+	}
+}
+
+onMounted(() => {
+	novel_store.set_jump_fun(fun_jump);
+	document.addEventListener('click', on_document_click);
+	document.addEventListener('keydown', on_keydown);
+	void nextTick().then(() => restore_pending());
+});
+
+onUnmounted(() => {
+	document.removeEventListener('click', on_document_click);
+	document.removeEventListener('keydown', on_keydown);
+	if (saveTimer) clearTimeout(saveTimer);
+});
+
+watch(
+	() => novel_store.show_chapter,
+	() => {
+		void nextTick().then(() => restore_pending());
+	},
+);
+
+// 章节内容更新后：恢复待恢复行号（跳转/续读），否则回到顶部
+async function restore_pending() {
+	if (!scroller.value) return;
+	const line = pending_line ?? novel_store.cur_line_idx;
+	pending_line = null;
+	programmaticScroll = true;
+	await scroll_to_line(line);
+	await nextTick();
+	programmaticScroll = false;
+	update_position();
+}
+
+async function scroll_to_line(line: number) {
+	const sc = scroller.value;
+	if (!sc) return;
+	const els = line_els();
+	if (!els.length) {
+		sc.scrollTop = 0;
+		return;
+	}
+	// 负值表示章末（上一章翻入时落到最后一行）
+	const idx = line < 0 ? els.length - 1 : Math.min(line, els.length - 1);
+	const el = els[idx];
+	const scTop = sc.getBoundingClientRect().top;
+	sc.scrollTop += el.getBoundingClientRect().top - scTop - TOP_MARGIN_PX;
+}
+
+function line_els(): HTMLElement[] {
+	const sc = scroller.value;
+	if (!sc) return [];
+	return Array.from(sc.querySelectorAll<HTMLElement>('.line'));
+}
+
+// 当前可视区顶部所在的行号
+function current_line(): number {
+	const sc = scroller.value;
+	if (!sc) return 0;
+	const scTop = sc.getBoundingClientRect().top;
+	const els = line_els();
+	for (const el of els) {
+		const r = el.getBoundingClientRect();
+		if (r.bottom > scTop + 1) {
+			return Number(el.dataset.line ?? 0);
+		}
+	}
+	return Math.max(0, els.length - 1);
+}
+
+function update_position() {
+	if (!novel_store.isopen || novel_store.format !== 'txt') return;
+	const line = current_line();
+	const ch = novel_store.cur_ch_idx;
+	const total = Math.max(1, novel_store.chapter_line_counts.length);
+	// 滚动模式没有「页」，状态栏按章节位置展示进度
+	novel_store.set_pager_state({
+		chapterPage: 1,
+		chapterPageCount: 1,
+		remainingPages: Math.max(0, total - ch - 1),
+		bookPage: ch + 1,
+		bookPages: total,
+	});
+	novel_store.set_line(line);
+}
+
+function on_scroll() {
+	if (programmaticScroll) return;
+	if (saveTimer) clearTimeout(saveTimer);
+	saveTimer = window.setTimeout(() => update_position(), SAVE_DEBOUNCE_MS);
+}
+
+// 键盘滚动；到章节边界时切换章节
+function on_keydown(e: KeyboardEvent) {
+	if (!novel_store.isopen || novel_store.format !== 'txt') return;
+	if (isTypingTarget(e.target)) return;
+	if (e.ctrlKey || e.altKey || e.metaKey) return;
+	const sc = scroller.value;
+	if (!sc) return;
+	const atBottom = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2;
+	const atTop = sc.scrollTop <= 2;
+	if (e.key === 'ArrowDown') {
+		e.preventDefault();
+		if (atBottom) {
+			void turn_chapter('next');
+		} else {
+			sc.scrollBy({ top: ARROW_STEP_PX });
+		}
+	} else if (e.key === 'ArrowUp') {
+		e.preventDefault();
+		if (atTop) {
+			void turn_chapter('prev');
+		} else {
+			sc.scrollBy({ top: -ARROW_STEP_PX });
+		}
+	} else if (e.key === 'PageDown' || e.key === 'ArrowRight') {
+		e.preventDefault();
+		if (atBottom) {
+			void turn_chapter('next');
+		} else {
+			sc.scrollBy({ top: sc.clientHeight * PAGE_STEP_RATIO });
+		}
+	} else if (e.key === 'PageUp' || e.key === 'ArrowLeft') {
+		e.preventDefault();
+		if (atTop) {
+			void turn_chapter('prev');
+		} else {
+			sc.scrollBy({ top: -sc.clientHeight * PAGE_STEP_RATIO });
+		}
+	}
+}
+
+async function turn_chapter(dir: 'next' | 'prev') {
+	// 先置恢复目标，章节加载触发的 watch 会消费它（负值 = 章末）
+	pending_line = dir === 'next' ? 0 : -1;
+	const moved = dir === 'next' ? await novel_store.next_chapter() : await novel_store.prev_chapter();
+	if (!moved) {
+		pending_line = null;
+		ElMessage.warning(dir === 'next' ? '已经到最后一章了' : '已经是第一章了');
+	}
+}
+
+// 目录 / 书签跳转统一入口
+async function fun_jump(chap: number, line: number) {
+	show_store.set_prompt(false);
+	pending_line = line;
+	await novel_store.set_show_chapter(chap);
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+	if (!(target instanceof HTMLElement)) return false;
+	return !!target.closest('input, textarea, .el-dialog, .el-message-box, [contenteditable="true"]');
+}
+
+// ---- 右键书签 ----
+function on_context_menu(e: MouseEvent) {
+	if (!dev_menu.value) return;
+	dev_menu.value.style.left = e.pageX + 'px';
+	dev_menu.value.style.top = e.pageY + 'px';
+	is_show_menu.value = true;
+	p_div_target = e.target;
+}
+
+let p_div_target: EventTarget | null = null;
+
+function getCurrentDateTime() {
+	const d = new Date();
+	const pad = (n: number) => String(n).padStart(2, '0');
+	return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+function generateUUID() {
+	return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+		const r = (Math.random() * 16) | 0;
+		const v = c === 'x' ? r : (r & 0x3) | 0x8;
+		return v.toString(16);
+	});
+}
+
+function fun_add_bookmark() {
+	const host = p_div_target instanceof HTMLElement ? (p_div_target.closest('.line') as HTMLElement | null) : null;
+	const attr = host?.dataset.line;
+	const cur_p = attr !== undefined ? Number(attr) : -1;
+	if (cur_p < 0 || Number.isNaN(cur_p)) {
+		is_show_menu.value = false;
+		ElMessage.info('右键到指定的内容才可添加标签');
+		return;
+	}
+	const sel = (window.getSelection()?.toString() || '').trim();
+	bookmark_form.id = generateUUID();
+	bookmark_form.chapter = novel_store.cur_ch_idx;
+	bookmark_form.line = cur_p;
+	bookmark_form.datetime = getCurrentDateTime();
+	bookmark_form.content = sel.slice(0, 50) || (novel_store.show_chapter.lines[cur_p] || '').trim();
+	bookmark_form.cfi = null;
+	show_edit_remark.value = true;
+	is_show_menu.value = false;
+}
+
+async function on_positive_click() {
+	const mark: Bookmark = {
+		id: bookmark_form.id,
+		chapter: bookmark_form.chapter,
+		line: bookmark_form.line,
+		label: bookmark_form.label,
+		datetime: bookmark_form.datetime,
+		content: bookmark_form.content,
+		cfi: bookmark_form.cfi,
+	};
+	await novel_store.add_bookmark(mark);
+	bookmark_form.label = '';
+	ElMessage.success('成功添加书签!');
+	show_edit_remark.value = false;
+}
+
+function on_negative_click() {
+	show_edit_remark.value = false;
+	ElMessage.info('已取消添加书签');
+}
+</script>
+
+<template>
+	<div class="TxtScrollView">
+		<div class="scroll-stage" v-show="novel_store.isopen">
+			<div class="txt-scroller" ref="scroller" @scroll="on_scroll">
+				<div class="txt-page">
+					<div class="txt-chapter-title">{{ chapter_title }}</div>
+					<div class="txt-content" :style="style_store.style" @contextmenu="on_context_menu">
+						<div v-for="(ln, i) in novel_store.show_chapter.lines" :key="i" class="line" :data-line="i">{{ ln }}</div>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="ctx-menu" ref="dev_menu" v-show="is_show_menu">
+			<div class="item" @click="fun_add_bookmark">添加书签</div>
+		</div>
+		<el-dialog v-model="show_edit_remark" width="420" class="bookmark-dialog">
+			<template #header>
+				<div>书签备注</div>
+			</template>
+			<el-input placeholder="填写书签备注（可选）" v-model="bookmark_form.label" />
+			<template #footer>
+				<div class="dialog-footer">
+					<el-button @click="on_negative_click">取消</el-button>
+					<el-button type="primary" @click="on_positive_click">确定</el-button>
+				</div>
+			</template>
+		</el-dialog>
+	</div>
+</template>
+
+<style scoped lang="scss">
+.TxtScrollView {
+	height: 100%;
+	overflow: hidden;
+	background: var(--page-bg);
+}
+
+.scroll-stage {
+	height: 100%;
+}
+
+.txt-scroller {
+	height: 100%;
+	overflow-y: auto;
+	overflow-x: hidden;
+}
+
+.txt-page {
+	max-width: 780px;
+	margin: 0 auto;
+	padding: 24px 40px 64px;
+}
+
+.txt-chapter-title {
+	font-size: 12px;
+	letter-spacing: 0.12em;
+	color: var(--text-color1);
+	text-align: center;
+	margin-bottom: 18px;
+	user-select: none;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.txt-content {
+	color: var(--text-c3);
+
+	.line {
+		word-break: break-all;
+		margin: 0.7em 0;
+		text-indent: 2em;
+		user-select: text;
+
+		&::selection {
+			background: var(--selected-color);
+			line-height: normal;
+		}
+	}
+}
+</style>
