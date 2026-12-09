@@ -1,6 +1,6 @@
 use std::{
     path::Path,
-    sync::{Mutex, OnceLock},
+    sync::{Arc, Mutex, OnceLock},
 };
 
 use regex::Regex;
@@ -97,27 +97,25 @@ pub fn novel_preview_encodings(filepath: &str) -> Result<Vec<EncodingPreview>, S
 }
 
 fn parse_novel_text(nov_content: &str) -> Novel {
-    let nov_content = nov_content.replace('\r', "");
-    let lines: Vec<&str> = nov_content.split('\n').collect();
-
+    // 直接在原文上按 \n 切分、去掉行尾 \r，
+    // 避免像 replace('\r', "") 那样为全书生成一份副本。
     let mut chap = Chapter::default();
-
-    if !lines.is_empty() && !is_title(lines[0]) {
-        chap.title = "开始".to_string();
-    }
-
     let mut nov = Novel::default();
+    let mut first = true;
 
-    for line in lines {
+    for line in nov_content.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)) {
+        if first {
+            first = false;
+            if !is_title(line) {
+                chap.title = "开始".to_string();
+            }
+        }
         if is_title(line) {
-            let c = chap;
-            nov.chapters.push(c);
-
-            chap = Chapter::default();
+            nov.chapters.push(std::mem::take(&mut chap));
             chap.title = line.to_string();
             continue;
         }
-        chap.lines.push(line.to_string());
+        chap.lines.push(Arc::from(line));
     }
     nov.chapters.push(chap);
     nov

@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::path::Path;
+use std::sync::Arc;
 
 use super::{get_config, with_config, with_config_deferred};
 
@@ -17,8 +18,8 @@ pub struct Bookmark {
 pub struct Chapter {
     /// 每章标题
     pub title: String,
-    /// 每章内容，按行分割
-    pub lines: Vec<String>,
+    /// 每章内容，按行分割（Arc 共享，克隆章节时只增引用计数）
+    pub lines: Vec<Arc<str>>,
 }
 
 #[derive(Debug, Default, Clone, Deserialize, Serialize)]
