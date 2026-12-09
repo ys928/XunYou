@@ -30,26 +30,51 @@ pub struct Progress {
     pub line: u64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum BookFormat {
+    #[default]
+    Txt,
+    Epub,
+}
+
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct NovelInfo {
+    /// 书籍稳定身份，与文件路径无关
+    #[serde(default)]
+    pub book_id: String,
     pub path: String,
     pub name: String,
+    #[serde(default)]
+    pub format: BookFormat,
+    /// 本地文件暂不可用（待用户重定位）
+    #[serde(default)]
+    pub path_missing: bool,
+    /// 元数据占位：阶段 B 书库产品化时逐步补充（作者、封面等）
+    #[serde(default)]
+    pub author: Option<String>,
     pub bookmarks: Vec<Bookmark>,
     pub record: Progress,
     #[serde(default)]
     pub encoding: Option<String>,
 }
 
-/// 所有记录（阅读进度/书签/编码记忆）均以 path 为唯一键匹配，
-/// name 仅作展示用途，避免同名不同目录的文件互相污染。
-fn get_novel_record(path: &str) -> Option<NovelInfo> {
-    let cfg = get_config();
-    for r in cfg.record {
-        if r.path == path {
-            return Some(r);
-        }
+fn infer_format(path: &str) -> BookFormat {
+    if path.to_ascii_lowercase().ends_with(".epub") {
+        BookFormat::Epub
+    } else {
+        BookFormat::Txt
     }
-    None
+}
+
+fn get_novel_record_by_id(book_id: &str) -> Option<NovelInfo> {
+    let cfg = get_config();
+    cfg.record.into_iter().find(|r| r.book_id == book_id)
+}
+
+fn get_novel_record_by_path(path: &str) -> Option<NovelInfo> {
+    let cfg = get_config();
+    cfg.record.into_iter().find(|r| r.path == path)
 }
 
 #[tauri::command(async)]
@@ -58,92 +83,105 @@ pub fn cfg_nov_get_records() -> Vec<NovelInfo> {
     cfg.record
 }
 
-/// 将指定路径的小说添加到配置文件历史记录中
-pub fn add_nov_record(path: &str, encoding: Option<&str>) {
+/// 将指定路径的书籍加入书库；按 path 去重。返回 `book_id`。
+pub fn add_nov_record(path: &str, encoding: Option<&str>) -> String {
     let name = Path::new(path)
         .file_stem()
-        .unwrap()
-        .to_string_lossy()
-        .to_string();
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| "未命名".to_string());
+    let format = infer_format(path);
 
-    with_config(move |cfg| {
-        let pos = cfg.record.iter().position(|r| r.path == path);
-        if pos.is_none() {
-            cfg.record.push(NovelInfo {
-                path: path.to_string(),
-                name,
-                bookmarks: Vec::new(),
-                record: Progress::default(),
-                encoding: encoding.map(|s| s.to_string()),
-            });
-        } else if let Some(enc) = encoding {
-            let rec = &mut cfg.record[pos.unwrap()];
-            rec.encoding = Some(enc.to_string());
-        }
-    });
-}
-
-pub fn get_nov_encoding(path: &str) -> Option<String> {
-    get_novel_record(path)?.encoding
-}
-
-/// 删除指定路径的小说记录
-#[tauri::command(async)]
-pub fn cfg_nov_del_record(path: &str) {
+    let mut book_id = String::new();
     with_config(|cfg| {
-        let pos = cfg.record.iter().position(|r| r.path == path);
-        if pos.is_some() {
-            cfg.record.remove(pos.unwrap());
+        if let Some(pos) = cfg.record.iter().position(|r| r.path == path) {
+            let rec = &mut cfg.record[pos];
+            book_id = rec.book_id.clone();
+            rec.path_missing = false;
+            if let Some(enc) = encoding {
+                rec.encoding = Some(enc.to_string());
+            }
+            return;
+        }
+        book_id = uuid::Uuid::new_v4().to_string();
+        cfg.record.push(NovelInfo {
+            book_id: book_id.clone(),
+            path: path.to_string(),
+            name,
+            format,
+            path_missing: false,
+            author: None,
+            bookmarks: Vec::new(),
+            record: Progress::default(),
+            encoding: encoding.map(|s| s.to_string()),
+        });
+    });
+    book_id
+}
+
+pub fn get_nov_encoding_by_path(path: &str) -> Option<String> {
+    get_novel_record_by_path(path).and_then(|r| r.encoding)
+}
+
+/// 兼容旧调用名
+pub fn get_nov_encoding(path: &str) -> Option<String> {
+    get_nov_encoding_by_path(path)
+}
+
+/// 删除指定书籍记录（按 `book_id`）
+#[tauri::command(async)]
+pub fn cfg_nov_del_record(book_id: &str) {
+    with_config(|cfg| {
+        if let Some(pos) = cfg.record.iter().position(|r| r.book_id == book_id) {
+            cfg.record.remove(pos);
         }
     });
 }
 
-/// 记录小说的阅读进度（高频写：只更新内存缓存，防抖落盘）
-pub fn set_nov_progress(path: &str, record: Progress) -> Result<(), String> {
+/// 记录阅读进度（高频写：只更新内存缓存，防抖落盘）
+pub fn set_nov_progress(book_id: &str, record: Progress) -> Result<(), String> {
     with_config_deferred(|cfg| {
-        let nov = cfg.record.iter_mut().find(|r| r.path == path);
+        let nov = cfg.record.iter_mut().find(|r| r.book_id == book_id);
         match nov {
             Some(nov) => nov.record = record,
-            None => return Err("没有找到该小说".to_string()),
+            None => return Err("没有找到该书籍".to_string()),
         }
         Ok(())
     })
 }
 
-/// 读取小说的阅读进度
-pub fn get_nov_progress(path: &str) -> Result<Progress, &'static str> {
-    let nov = get_novel_record(path);
+pub fn get_nov_progress(book_id: &str) -> Result<Progress, &'static str> {
+    let nov = get_novel_record_by_id(book_id);
     if nov.is_none() {
-        return Err("没有找到该小说");
+        return Err("没有找到该书籍");
     }
-
-    let nov = nov.unwrap();
-    Ok(nov.record)
+    Ok(nov.unwrap().record)
 }
 
-pub fn get_nov_bookmarks(path: &str) -> Vec<Bookmark> {
-    let nov = get_novel_record(path);
-    if nov.is_none() {
-        return Vec::new();
-    }
-    return nov.unwrap().bookmarks;
+pub fn get_nov_bookmarks(book_id: &str) -> Vec<Bookmark> {
+    get_novel_record_by_id(book_id)
+        .map(|n| n.bookmarks)
+        .unwrap_or_default()
 }
 
-pub fn add_nov_bookmark(path: &str, bookmark: Bookmark) {
+pub fn add_nov_bookmark(book_id: &str, bookmark: Bookmark) {
     with_config(|cfg| {
-        if let Some(nov) = cfg.record.iter_mut().find(|r| r.path == path) {
+        if let Some(nov) = cfg.record.iter_mut().find(|r| r.book_id == book_id) {
             nov.bookmarks.push(bookmark);
         }
     });
 }
 
-pub fn del_nov_bookmark(path: &str, id: &str) {
+pub fn del_nov_bookmark(book_id: &str, id: &str) {
     with_config(|cfg| {
-        if let Some(nov) = cfg.record.iter_mut().find(|r| r.path == path) {
-            let pos = nov.bookmarks.iter().position(|b| b.id == id);
-            if pos.is_some() {
-                nov.bookmarks.remove(pos.unwrap());
+        if let Some(nov) = cfg.record.iter_mut().find(|r| r.book_id == book_id) {
+            if let Some(pos) = nov.bookmarks.iter().position(|b| b.id == id) {
+                nov.bookmarks.remove(pos);
             }
         }
     });
+}
+
+/// 按路径查找已有记录的 `book_id`（打开文件时用）
+pub fn book_id_for_path(path: &str) -> Option<String> {
+    get_novel_record_by_path(path).map(|r| r.book_id)
 }

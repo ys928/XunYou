@@ -14,6 +14,7 @@ use crate::txt_encoding::{self, EncodingPreview};
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct Novel {
+    pub book_id: String,
     pub path: String,
     pub name: String,
     pub encoding: String,
@@ -23,6 +24,7 @@ pub struct Novel {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OpenTxtResult {
     pub status: String,
+    pub book_id: String,
     pub encoding: Option<String>,
     pub auto_detected: bool,
     pub previews: Vec<EncodingPreview>,
@@ -59,8 +61,10 @@ pub fn novel_open_txt(filepath: &str, encoding: Option<String>) -> Result<OpenTx
     };
 
     if outcome.low_confidence && forced.is_none() {
+        // 用户尚未确认编码，此时不建档，避免取消选择后历史里留下无进度的空记录
         return Ok(OpenTxtResult {
             status: "need_pick".to_string(),
+            book_id: crate::config::novel::book_id_for_path(filepath).unwrap_or_default(),
             encoding: Some(outcome.encoding),
             auto_detected: true,
             previews: txt_encoding::preview_encodings(&bytes, is_title),
@@ -72,13 +76,15 @@ pub fn novel_open_txt(filepath: &str, encoding: Option<String>) -> Result<OpenTx
     nov.path = filepath.to_string();
     nov.encoding = outcome.encoding.clone();
 
-    add_nov_record(filepath, Some(&outcome.encoding));
+    let book_id = add_nov_record(filepath, Some(&outcome.encoding));
+    nov.book_id = book_id.clone();
 
     let mut novel = OPENED_NOVEL.lock().unwrap();
     *novel = Some(nov);
 
     Ok(OpenTxtResult {
         status: "ok".to_string(),
+        book_id,
         encoding: Some(outcome.encoding),
         auto_detected: forced.is_none() && !outcome.used_hint,
         previews: Vec::new(),
@@ -144,13 +150,14 @@ pub fn novel_get_progress() -> Result<Progress, String> {
         return Err("还没有打开该小说".to_string());
     }
     let nov = novel.as_ref().unwrap();
-    let rec = get_nov_progress(&nov.path)?;
+    let rec = get_nov_progress(&nov.book_id)?;
     Ok(rec)
 }
 
 /// 打开小说所需的全部元数据，一次 IPC 返回，避免前端串行多次往返
 #[derive(Debug, Clone, Serialize)]
 pub struct NovelMeta {
+    pub book_id: String,
     pub progress: Progress,
     pub num_chapters: usize,
     pub cata: Vec<CataItem>,
@@ -163,7 +170,8 @@ pub fn novel_get_meta() -> Result<NovelMeta, String> {
     let novel = OPENED_NOVEL.lock().unwrap();
     let nov = novel.as_ref().ok_or("还没有打开该小说")?;
     Ok(NovelMeta {
-        progress: get_nov_progress(&nov.path)?,
+        book_id: nov.book_id.clone(),
+        progress: get_nov_progress(&nov.book_id)?,
         num_chapters: nov.chapters.len(),
         cata: nov
             .chapters
@@ -174,7 +182,7 @@ pub fn novel_get_meta() -> Result<NovelMeta, String> {
                 idx,
             })
             .collect(),
-        bookmarks: get_nov_bookmarks(&nov.path),
+        bookmarks: get_nov_bookmarks(&nov.book_id),
         chapter_line_counts: nov.chapters.iter().map(|c| c.lines.len()).collect(),
     })
 }
@@ -226,7 +234,7 @@ pub fn novel_get_bookmark() -> Result<Vec<Bookmark>, String> {
     if novel.is_none() {
         return Err("还没有打开该小说".to_string());
     }
-    let bookmarks = get_nov_bookmarks(&novel.as_ref().unwrap().path);
+    let bookmarks = get_nov_bookmarks(&novel.as_ref().unwrap().book_id);
     Ok(bookmarks)
 }
 
@@ -237,7 +245,7 @@ pub fn novel_add_bookmark(mark: Bookmark) -> Result<(), String> {
         return Err("还没有打开该小说".to_string());
     }
     let nov = novel.as_mut().unwrap();
-    add_nov_bookmark(nov.path.as_str(), mark);
+    add_nov_bookmark(nov.book_id.as_str(), mark);
     Ok(())
 }
 
@@ -248,7 +256,7 @@ pub fn novel_del_bookmark(id: String) -> Result<(), String> {
         return Err("还没有打开该小说".to_string());
     }
     let nov = novel.as_ref().unwrap();
-    del_nov_bookmark(&nov.path, &id);
+    del_nov_bookmark(&nov.book_id, &id);
     Ok(())
 }
 
@@ -260,7 +268,7 @@ pub fn novel_set_progress(record: Progress) -> Result<(), String> {
         return Err("还没有打开该小说".to_string());
     }
     let nov = novel.as_ref().unwrap();
-    set_nov_progress(&nov.path, record)?;
+    set_nov_progress(&nov.book_id, record)?;
     Ok(())
 }
 

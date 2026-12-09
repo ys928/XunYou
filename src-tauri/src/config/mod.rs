@@ -12,6 +12,7 @@ use std::sync::{Mutex, OnceLock};
 use style::StyleInfo;
 
 pub mod app;
+pub mod migrate;
 pub mod novel;
 pub mod style;
 
@@ -20,6 +21,9 @@ pub struct AppConfigInfo {
     pub appinfo: AppInfo,       //软件界面相关的配置信息
     pub record: Vec<NovelInfo>, //最近打开过的小说
     pub styleinfo: StyleInfo,   //相关的设置项
+    /// 配置结构版本，见 docs/phase-a-development-plan.md
+    #[serde(default)]
+    pub schema_version: u32,
 }
 
 /// 全局配置锁：所有「读配置 → 修改 → 写回」的操作必须通过 with_config 在持锁下完成，
@@ -36,9 +40,12 @@ static CFG_FLUSH_PENDING: AtomicBool = AtomicBool::new(false);
 /// 高频写入（翻页进度）的落盘防抖延迟
 const PROGRESS_FLUSH_DELAY_MS: u64 = 750;
 
-/// 启动时初始化配置缓存（只读盘一次）
+/// 启动时初始化配置缓存（只读盘一次）；必要时执行 schema 迁移并落盘
 pub fn init_config_cache() {
-    let cfg = load_config_from_disk();
+    let mut cfg = load_config_from_disk();
+    if migrate::apply_migrations(&mut cfg) {
+        write_config_to_disk(&cfg);
+    }
     let _ = CFG_CACHE.set(Mutex::new(cfg));
 }
 

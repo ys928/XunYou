@@ -27,6 +27,9 @@ export const useNovelStore = defineStore('novel', () => {
     // 小说所在路径
     const path = ref('');
 
+    // 书籍稳定身份（与路径无关）
+    const book_id = ref('');
+
     // 当前文本编码
     const encoding = ref('UTF-8');
 
@@ -126,6 +129,7 @@ export const useNovelStore = defineStore('novel', () => {
         }
         show_store.set_prompt(false);
         num_chapters = meta.num_chapters;
+        book_id.value = meta.book_id;
         cata.value = meta.cata;
         bookmark.value = meta.bookmarks;
         chapter_line_counts.value = meta.chapter_line_counts ?? [];
@@ -154,6 +158,7 @@ export const useNovelStore = defineStore('novel', () => {
                     return false;
                 }
                 path.value = filepath;
+                book_id.value = ret.book_id;
                 const com_path = filepath.replaceAll('\\', '/');
                 const idx = com_path.lastIndexOf('/');
                 const filename = com_path.substring(idx + 1);
@@ -179,6 +184,7 @@ export const useNovelStore = defineStore('novel', () => {
 
     async function close() {
         isopen.value = false;
+        book_id.value = '';
         encoding.value = 'UTF-8';
         cata.value = [];
         chapter_line_counts.value = [];
@@ -271,5 +277,5 @@ export const useNovelStore = defineStore('novel', () => {
         call_jump_fun(bookmark.value[index].chapter, bookmark.value[index].line);
     }
 
-    return { name, path, encoding, encoding_dialog, cur_ch_idx, cur_line_idx, show_chapter, bookmark, isopen, cata, chapter_line_counts, chapter_page, chapter_page_count, remaining_pages, book_page, book_pages, set_pager_state, set_line, open, close, jump_to_bookmark, add_bookmark, del_bookmark, next_chapter, prev_chapter, set_show_chapter, set_jump_fun, call_jump_fun, show_encoding_picker, apply_encoding, close_encoding_dialog };
+    return { name, path, book_id, encoding, encoding_dialog, cur_ch_idx, cur_line_idx, show_chapter, bookmark, isopen, cata, chapter_line_counts, chapter_page, chapter_page_count, remaining_pages, book_page, book_pages, set_pager_state, set_line, open, close, jump_to_bookmark, add_bookmark, del_bookmark, next_chapter, prev_chapter, set_show_chapter, set_jump_fun, call_jump_fun, show_encoding_picker, apply_encoding, close_encoding_dialog };
 })

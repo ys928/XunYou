@@ -36,6 +36,7 @@ export type EncodingPreview = {
 
 export type OpenTxtResult = {
     status: "ok" | "need_pick",
+    book_id: string,
     encoding: string | null,
     auto_detected: boolean,
     previews: EncodingPreview[],
@@ -53,6 +54,7 @@ export function encoding_display_name(encoding: string): string {
 }
 
 export type NovelMeta = {
+    book_id: string,
     progress: Record,
     num_chapters: number,
     cata: CataItem[],

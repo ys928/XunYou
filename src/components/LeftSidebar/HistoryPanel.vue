@@ -7,6 +7,7 @@ import { ElScrollbar, ElInput } from 'element-plus';
 const novel_store = useNovelStore();
 
 type type_record_novel = {
+    book_id: string,
     name: string,
     path: string,
 }
@@ -64,12 +65,17 @@ onUnmounted(() => {
 
 async function del_record() {
     if (cur_index == -1) return;
+    // cur_index 是过滤后展示列表中的位置，直接用它索引全量列表在搜索状态下会删错记录，
+    // 因此先取展示列表中的目标记录，再按 book_id 同步移除两份列表中的对应项
+    const target = show_records_novel[cur_index];
+    if (!target) return;
 
     await invoke("cfg_nov_del_record", {
-        path: records_novel[cur_index].path
+        bookId: target.book_id
     });
 
-    records_novel.splice(cur_index, 1);
+    const idx_all = records_novel.indexOf(target);
+    if (idx_all !== -1) records_novel.splice(idx_all, 1);
     show_records_novel.splice(cur_index, 1);
     is_show_menu.value = false;
     cur_index = -1;
