@@ -20,13 +20,13 @@ impl Default for StyleInfo {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn cfg_app_get_style() -> StyleInfo {
     let cfg = get_config();
     cfg.styleinfo
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn cfg_app_set_style(style: StyleInfo) {
     with_config(|cfg| cfg.styleinfo = style);
 }

@@ -51,7 +51,7 @@ fn get_novel_record(path: &str) -> Option<NovelInfo> {
     None
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn cfg_nov_get_records() -> Vec<NovelInfo> {
     let cfg = get_config();
     cfg.record
@@ -87,7 +87,7 @@ pub fn get_nov_encoding(path: &str) -> Option<String> {
 }
 
 /// 删除指定路径的小说记录
-#[tauri::command]
+#[tauri::command(async)]
 pub fn cfg_nov_del_record(path: &str) {
     with_config(|cfg| {
         let pos = cfg.record.iter().position(|r| r.path == path);

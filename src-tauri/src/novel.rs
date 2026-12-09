@@ -89,7 +89,7 @@ pub fn novel_open_txt(filepath: &str, encoding: Option<String>) -> Result<OpenTx
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn novel_preview_encodings(filepath: &str) -> Result<Vec<EncodingPreview>, String> {
     let bytes =
         std::fs::read(filepath).map_err(|e| format!("无法读取文件：{e}"))?;
@@ -124,7 +124,7 @@ fn parse_novel_text(nov_content: &str) -> Novel {
 }
 
 /// 获取指定小说章节
-#[tauri::command]
+#[tauri::command(async)]
 pub fn novel_get_chapter(idx: usize) -> Result<Chapter, String> {
     let novel = OPENED_NOVEL.lock().unwrap();
     if novel.is_none() {
@@ -141,7 +141,7 @@ pub fn novel_get_chapter(idx: usize) -> Result<Chapter, String> {
 }
 
 /// 获取小说阅读记录
-#[tauri::command]
+#[tauri::command(async)]
 pub fn novel_get_progress() -> Result<Progress, String> {
     let novel = OPENED_NOVEL.lock().unwrap();
     if novel.is_none() {
@@ -152,7 +152,7 @@ pub fn novel_get_progress() -> Result<Progress, String> {
     Ok(rec)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn novel_get_num_chapters() -> Result<usize, String> {
     let novel = OPENED_NOVEL.lock().unwrap();
     if novel.is_none() {
@@ -162,7 +162,7 @@ pub fn novel_get_num_chapters() -> Result<usize, String> {
 }
 
 /// 各章段落行数，用于按当前页容量估算全书剩余页数
-#[tauri::command]
+#[tauri::command(async)]
 pub fn novel_get_chapter_line_counts() -> Result<Vec<usize>, String> {
     let novel = OPENED_NOVEL.lock().unwrap();
     if novel.is_none() {
@@ -177,7 +177,7 @@ pub fn novel_get_chapter_line_counts() -> Result<Vec<usize>, String> {
         .collect())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn novel_get_cata() -> Result<Vec<CataItem>, String> {
     let novel = OPENED_NOVEL.lock().unwrap();
     if novel.is_none() {
@@ -193,7 +193,7 @@ pub fn novel_get_cata() -> Result<Vec<CataItem>, String> {
     Ok(cata)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn novel_get_bookmark() -> Result<Vec<Bookmark>, String> {
     let novel = OPENED_NOVEL.lock().unwrap();
     if novel.is_none() {
@@ -203,7 +203,7 @@ pub fn novel_get_bookmark() -> Result<Vec<Bookmark>, String> {
     Ok(bookmarks)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn novel_add_bookmark(mark: Bookmark) -> Result<(), String> {
     let mut novel = OPENED_NOVEL.lock().unwrap();
     if novel.is_none() {
@@ -214,7 +214,7 @@ pub fn novel_add_bookmark(mark: Bookmark) -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn novel_del_bookmark(id: String) -> Result<(), String> {
     let novel = OPENED_NOVEL.lock().unwrap();
     if novel.is_none() {
@@ -226,7 +226,7 @@ pub fn novel_del_bookmark(id: String) -> Result<(), String> {
 }
 
 /// 保存小说记录
-#[tauri::command]
+#[tauri::command(async)]
 pub fn novel_set_progress(record: Progress) -> Result<(), String> {
     let novel = OPENED_NOVEL.lock().unwrap();
     if novel.is_none() {

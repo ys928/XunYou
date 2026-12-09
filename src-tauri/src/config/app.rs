@@ -21,23 +21,23 @@ impl Default for AppInfo {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn cfg_set_app_theme(theme: &str) {
     with_config(|cfg| cfg.appinfo.theme = theme.to_string());
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn cfg_get_app_theme() -> String {
     let cfg = get_config();
     cfg.appinfo.theme
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn cfg_set_novel_folder(folder: &str) {
     with_config(|cfg| cfg.appinfo.novel_folder = folder.to_string());
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn cfg_get_novel_folder() -> String {
     let cfg = get_config();
     cfg.appinfo.novel_folder
