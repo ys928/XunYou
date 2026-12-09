@@ -148,6 +148,10 @@ async function on_keydown(e: KeyboardEvent) {
 		fun_open_novel(selected);
 		return;
 	}
+
+	if (isTypingTarget(e.target)) return;
+	if (e.ctrlKey || e.altKey || e.metaKey) return;
+
 	if (e.ctrlKey && e.key === 'x') {
 		e.preventDefault();
 		const ret = await ElMessageBox.confirm("确定要关闭当前小说？", '注意', {
@@ -166,9 +170,6 @@ async function on_keydown(e: KeyboardEvent) {
 		}
 		return;
 	}
-
-	if (isTypingTarget(e.target)) return;
-	if (e.ctrlKey || e.altKey || e.metaKey) return;
 
 	const nextKeys = ['ArrowRight', 'ArrowDown', 'PageDown'];
 	const prevKeys = ['ArrowLeft', 'ArrowUp', 'PageUp'];
