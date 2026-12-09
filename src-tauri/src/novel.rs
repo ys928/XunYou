@@ -42,18 +42,14 @@ static OPENED_NOVEL: Mutex<Option<Novel>> = Mutex::new(None);
 /// 打开文本格式小说内容
 #[tauri::command(async)]
 pub fn novel_open_txt(filepath: &str, encoding: Option<String>) -> Result<OpenTxtResult, String> {
-    let bytes =
-        std::fs::read(filepath).map_err(|e| format!("无法读取文件：{e}"))?;
+    let bytes = std::fs::read(filepath).map_err(|e| format!("无法读取文件：{e}"))?;
 
     let name = Path::new(filepath)
         .file_stem()
         .map(|s| s.to_string_lossy().to_string())
         .unwrap_or_else(|| "未命名".to_string());
 
-    let forced = encoding
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty());
+    let forced = encoding.as_deref().map(str::trim).filter(|s| !s.is_empty());
 
     let outcome = if let Some(label) = forced {
         txt_encoding::decode_with_label(&bytes, label)?
@@ -91,8 +87,7 @@ pub fn novel_open_txt(filepath: &str, encoding: Option<String>) -> Result<OpenTx
 
 #[tauri::command(async)]
 pub fn novel_preview_encodings(filepath: &str) -> Result<Vec<EncodingPreview>, String> {
-    let bytes =
-        std::fs::read(filepath).map_err(|e| format!("无法读取文件：{e}"))?;
+    let bytes = std::fs::read(filepath).map_err(|e| format!("无法读取文件：{e}"))?;
     Ok(txt_encoding::preview_encodings(&bytes, is_title))
 }
 
@@ -103,7 +98,10 @@ fn parse_novel_text(nov_content: &str) -> Novel {
     let mut nov = Novel::default();
     let mut first = true;
 
-    for line in nov_content.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)) {
+    for line in nov_content
+        .split('\n')
+        .map(|l| l.strip_suffix('\r').unwrap_or(l))
+    {
         if first {
             first = false;
             if !is_title(line) {

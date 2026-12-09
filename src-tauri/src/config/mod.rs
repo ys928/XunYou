@@ -1,4 +1,4 @@
-﻿use app::AppInfo;
+use app::AppInfo;
 use log4rs::append::console::ConsoleAppender;
 use log4rs::config::Appender;
 use log4rs::config::Logger;
@@ -95,9 +95,7 @@ pub fn get_config() -> AppConfigInfo {
 
 /// 更新缓存并立即落盘（低频写：主题/样式/书签等）
 pub fn set_config(cfg: AppConfigInfo) {
-    *config_cache()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner()) = cfg.clone();
+    *config_cache().lock().unwrap_or_else(|e| e.into_inner()) = cfg.clone();
     write_config_to_disk(&cfg);
 }
 

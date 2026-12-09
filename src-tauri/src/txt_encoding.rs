@@ -31,14 +31,7 @@ struct Scored {
     had_errors: bool,
 }
 
-const CANDIDATES: &[&'static Encoding] = &[
-    UTF_8,
-    GB18030,
-    BIG5,
-    UTF_16LE,
-    UTF_16BE,
-    WINDOWS_1252,
-];
+const CANDIDATES: &[&'static Encoding] = &[UTF_8, GB18030, BIG5, UTF_16LE, UTF_16BE, WINDOWS_1252];
 
 pub fn detect_and_decode(
     bytes: &[u8],
@@ -87,7 +80,9 @@ pub fn detect_and_decode(
 
     let mut scored = score_candidates(sample(bytes, DETECT_SAMPLE), &is_title);
     scored.sort_by(|a, b| b.score.cmp(&a.score));
-    let best = scored.first().ok_or_else(|| "无法识别文本编码".to_string())?;
+    let best = scored
+        .first()
+        .ok_or_else(|| "无法识别文本编码".to_string())?;
     let low_confidence = is_low_confidence(best);
     let (text, _) = decode_to_string(best.enc, bytes);
 
