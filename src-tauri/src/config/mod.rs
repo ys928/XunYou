@@ -7,6 +7,7 @@ use log4rs::encode::pattern::PatternEncoder;
 use novel::NovelInfo;
 use serde::Deserialize;
 use serde::Serialize;
+use std::sync::Mutex;
 use style::StyleInfo;
 
 pub mod app;
@@ -18,6 +19,19 @@ pub struct AppConfigInfo {
     pub appinfo: AppInfo,       //软件界面相关的配置信息
     pub record: Vec<NovelInfo>, //最近打开过的小说
     pub styleinfo: StyleInfo,   //相关的设置项
+}
+
+/// 全局配置锁：所有「读配置 → 修改 → 写回」的操作必须通过 with_config 在持锁下完成，
+/// 避免并发命令（如翻页保存进度与添加书签同时到达）互相覆盖导致数据丢失。
+static CFG_LOCK: Mutex<()> = Mutex::new(());
+
+/// 在全局配置锁保护下对配置进行读改写
+pub fn with_config<T>(f: impl FnOnce(&mut AppConfigInfo) -> T) -> T {
+    let _guard = CFG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut cfg = get_config();
+    let ret = f(&mut cfg);
+    set_config(cfg);
+    ret
 }
 
 /// 获取配置文件路径，不存在则创建空配置文件

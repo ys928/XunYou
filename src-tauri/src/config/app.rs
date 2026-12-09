@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::{get_config, set_config};
+use super::{get_config, with_config};
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct AppInfo {
@@ -23,9 +23,7 @@ impl Default for AppInfo {
 
 #[tauri::command]
 pub fn cfg_set_app_theme(theme: &str) {
-    let mut cfg = get_config();
-    cfg.appinfo.theme = theme.to_string();
-    set_config(cfg);
+    with_config(|cfg| cfg.appinfo.theme = theme.to_string());
 }
 
 #[tauri::command]
@@ -36,10 +34,9 @@ pub fn cfg_get_app_theme() -> String {
 
 #[tauri::command]
 pub fn cfg_set_novel_folder(folder: &str) {
-    let mut cfg = get_config();
-    cfg.appinfo.novel_folder = folder.to_string();
-    set_config(cfg);
+    with_config(|cfg| cfg.appinfo.novel_folder = folder.to_string());
 }
+
 #[tauri::command]
 pub fn cfg_get_novel_folder() -> String {
     let cfg = get_config();

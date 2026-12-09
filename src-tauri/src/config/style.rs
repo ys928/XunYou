@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::{get_config, set_config};
+use super::{get_config, with_config};
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct StyleInfo {
@@ -28,7 +28,5 @@ pub fn cfg_app_get_style() -> StyleInfo {
 
 #[tauri::command]
 pub fn cfg_app_set_style(style: StyleInfo) {
-    let mut cfg = get_config();
-    cfg.styleinfo = style;
-    set_config(cfg);
+    with_config(|cfg| cfg.styleinfo = style);
 }

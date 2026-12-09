@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
-use super::{get_config, set_config};
+use super::{get_config, with_config};
 
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]
 pub struct Bookmark {
@@ -49,17 +49,6 @@ fn get_novel_record(name: &str) -> Option<NovelInfo> {
     None
 }
 
-fn set_novel_record(nov: NovelInfo) {
-    let mut cfg = get_config();
-    for r in cfg.record.iter_mut() {
-        if r.name == nov.name {
-            *r = nov;
-            break;
-        }
-    }
-    set_config(cfg);
-}
-
 #[tauri::command]
 pub fn cfg_nov_get_records() -> Vec<NovelInfo> {
     let cfg = get_config();
@@ -68,32 +57,30 @@ pub fn cfg_nov_get_records() -> Vec<NovelInfo> {
 
 /// 将指定路径的小说添加到配置文件历史记录中
 pub fn add_nov_record(path: &str, encoding: Option<&str>) {
-    let mut cfg = get_config();
-
     let name = Path::new(path)
         .file_stem()
         .unwrap()
         .to_string_lossy()
         .to_string();
 
-    let pos = cfg.record.iter().position(|r| r.name == name);
-    if pos.is_none() {
-        cfg.record.push(NovelInfo {
-            path: path.to_string(),
-            name,
-            bookmarks: Vec::new(),
-            record: Progress::default(),
-            encoding: encoding.map(|s| s.to_string()),
-        });
-    } else {
-        let rec = &mut cfg.record[pos.unwrap()];
-        rec.path = path.to_string();
-        if let Some(enc) = encoding {
-            rec.encoding = Some(enc.to_string());
+    with_config(move |cfg| {
+        let pos = cfg.record.iter().position(|r| r.name == name);
+        if pos.is_none() {
+            cfg.record.push(NovelInfo {
+                path: path.to_string(),
+                name,
+                bookmarks: Vec::new(),
+                record: Progress::default(),
+                encoding: encoding.map(|s| s.to_string()),
+            });
+        } else {
+            let rec = &mut cfg.record[pos.unwrap()];
+            rec.path = path.to_string();
+            if let Some(enc) = encoding {
+                rec.encoding = Some(enc.to_string());
+            }
         }
-    }
-
-    set_config(cfg);
+    });
 }
 
 pub fn get_nov_encoding(name: &str) -> Option<String> {
@@ -103,27 +90,24 @@ pub fn get_nov_encoding(name: &str) -> Option<String> {
 /// 删除指定名字的小说记录
 #[tauri::command]
 pub fn cfg_nov_del_record(name: &str) {
-    let mut cfg = get_config();
-    let pos = cfg.record.iter().position(|r| r.name == name);
-    if pos.is_some() {
-        cfg.record.remove(pos.unwrap());
-        set_config(cfg);
-    }
+    with_config(|cfg| {
+        let pos = cfg.record.iter().position(|r| r.name == name);
+        if pos.is_some() {
+            cfg.record.remove(pos.unwrap());
+        }
+    });
 }
 
 /// 记录小说的阅读进度
 pub fn set_nov_progress(name: &str, record: Progress) -> Result<(), String> {
-    let nov = get_novel_record(name);
-    if nov.is_none() {
-        return Err("没有找到该小说".to_string());
-    }
-
-    let mut nov = nov.unwrap();
-
-    nov.record = record;
-
-    set_novel_record(nov);
-    Ok(())
+    with_config(|cfg| {
+        let nov = cfg.record.iter_mut().find(|r| r.name == name);
+        match nov {
+            Some(nov) => nov.record = record,
+            None => return Err("没有找到该小说".to_string()),
+        }
+        Ok(())
+    })
 }
 
 /// 读取小说的阅读进度
@@ -146,24 +130,20 @@ pub fn get_nov_bookmarks(name: &str) -> Vec<Bookmark> {
 }
 
 pub fn add_nov_bookmark(name: &str, bookmark: Bookmark) {
-    let nov = get_novel_record(name);
-    if nov.is_none() {
-        return;
-    }
-    let mut nov = nov.unwrap();
-    nov.bookmarks.push(bookmark);
-    set_novel_record(nov);
+    with_config(|cfg| {
+        if let Some(nov) = cfg.record.iter_mut().find(|r| r.name == name) {
+            nov.bookmarks.push(bookmark);
+        }
+    });
 }
 
 pub fn del_nov_bookmark(name: &str, id: &str) {
-    let nov = get_novel_record(name);
-    if nov.is_none() {
-        return;
-    }
-    let mut nov = nov.unwrap();
-    let pos = nov.bookmarks.iter().position(|b| b.id == id);
-    if pos.is_some() {
-        nov.bookmarks.remove(pos.unwrap());
-        set_novel_record(nov);
-    }
+    with_config(|cfg| {
+        if let Some(nov) = cfg.record.iter_mut().find(|r| r.name == name) {
+            let pos = nov.bookmarks.iter().position(|b| b.id == id);
+            if pos.is_some() {
+                nov.bookmarks.remove(pos.unwrap());
+            }
+        }
+    });
 }
