@@ -34,17 +34,62 @@ fn get_config_file_path() -> String {
     cfg_path.to_string_lossy().to_string()
 }
 
+/// 生成备份文件名用的简单时间戳（Unix 秒）
+fn unix_timestamp() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
 pub fn get_config() -> AppConfigInfo {
     let cfg_path = get_config_file_path();
-    let cfg = std::fs::read_to_string(cfg_path).unwrap();
-    let cfg: AppConfigInfo = serde_json::from_str(&cfg).unwrap_or_default();
-    cfg
+    let cfg = match std::fs::read_to_string(&cfg_path) {
+        Ok(s) => s,
+        Err(e) => {
+            log::warn!("读取配置文件失败：{e}，本次使用默认配置");
+            return AppConfigInfo::default();
+        }
+    };
+    match serde_json::from_str::<AppConfigInfo>(&cfg) {
+        Ok(cfg) => cfg,
+        Err(e) => {
+            // 配置损坏时先把原文件留底再返回默认值，
+            // 避免之后任何一次 set_config 把空配置写回、用户数据彻底丢失。
+            if cfg.trim().is_empty() {
+                // 首次运行时配置文件就是空的，属于正常情况
+                log::info!("配置文件为空，使用默认配置");
+            } else {
+                let bak = format!("{}.bak-{}", cfg_path, unix_timestamp());
+                match std::fs::rename(&cfg_path, &bak) {
+                    Ok(_) => log::warn!("配置文件解析失败：{e}，原文件已备份为 {}", bak),
+                    Err(be) => {
+                        log::warn!("配置文件解析失败：{e}，且备份失败：{be}");
+                    }
+                }
+            }
+            AppConfigInfo::default()
+        }
+    }
 }
 
 pub fn set_config(cfg: AppConfigInfo) {
     let cfg_path = get_config_file_path();
     let s = serde_json::to_string(&cfg).unwrap();
-    std::fs::write(&cfg_path, s).unwrap();
+    let tmp_path = format!("{}.tmp", cfg_path);
+    if let Err(e) = std::fs::write(&tmp_path, s) {
+        log::error!("写入配置临时文件失败：{e}");
+        return;
+    }
+    // Windows 上 rename 不能直接覆盖已存在文件：
+    // 先尝试 rename 原子替换，失败（通常是目标已存在）则删掉旧文件后再 rename。
+    if std::fs::rename(&tmp_path, &cfg_path).is_err() {
+        let _ = std::fs::remove_file(&cfg_path);
+        if let Err(e) = std::fs::rename(&tmp_path, &cfg_path) {
+            log::error!("替换配置文件失败：{e}");
+            let _ = std::fs::remove_file(&tmp_path);
+        }
+    }
 }
 
 // //获取历史小说文件记录
