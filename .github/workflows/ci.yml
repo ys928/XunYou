@@ -34,9 +34,11 @@ jobs:
 
       - name: rustfmt check
         run: cargo fmt --check
+        working-directory: src-tauri
 
       - name: cargo test
         run: cargo test
+        working-directory: src-tauri
 
       - name: frontend build (vue-tsc + vite)
         run: bun run build
