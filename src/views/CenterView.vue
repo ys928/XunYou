@@ -1,27 +1,102 @@
 <script setup lang="ts">
 import View from '../components/Center/View.vue';
+import EpubView from '../components/Center/EpubView.vue';
 import ShowInfo from '../components/Center/ShowInfo.vue';
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, onUnmounted } from 'vue';
+import { event } from '@tauri-apps/api';
 import { useShowStore } from '../store/show';
 import { useCursorStore } from '../store/cursor';
+import { useNovelStore } from '../store/novel';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import * as dialog from "@tauri-apps/plugin-dialog"
+import * as fs from "@tauri-apps/plugin-fs"
 
 const show_store = useShowStore();
 const cursor_store = useCursorStore();
+const novel_store = useNovelStore();
 const div_center_panel = ref();
+
+let unlisten_drag_drop: (() => void) | null = null;
+
+// 文件级快捷键（Ctrl+O / Ctrl+X）与拖拽打开对所有阅读格式通用，
+// 放在 CenterView 以免阅读组件按格式切换时丢失监听
+async function on_document_keydown(e: KeyboardEvent) {
+    if (isTypingTarget(e.target)) return;
+    if (e.ctrlKey && e.key === 'o') {
+        const selected = await dialog.open({
+            multiple: false,
+            filters: [{
+                name: '电子书',
+                extensions: ['txt', 'epub']
+            }]
+        });
+        if (selected === null) return;
+        await fun_open_book(selected);
+        return;
+    }
+
+    if (e.ctrlKey && e.key === 'x') {
+        e.preventDefault();
+        const ret = await ElMessageBox.confirm("确定要关闭当前小说？", '注意', {
+            confirmButtonText: '关闭',
+            cancelButtonText: '取消',
+            type: 'warning'
+        });
+        if (ret == 'confirm') {
+            await novel_store.close();
+            show_store.set_prompt(true);
+            ElMessage.success("关闭成功");
+        }
+    }
+}
+
+async function fun_open_book(path: string) {
+    const b = await fs.exists(path);
+    if (!b) {
+        await dialog.message('文件不存在！', { title: '打开失败', kind: 'warning' });
+        return;
+    }
+    const lower = path.toLowerCase();
+    if (lower.endsWith('.txt') || lower.endsWith('.epub')) {
+        await novel_store.open(path);
+    } else {
+        await dialog.message('不支持该类型文件！', { title: '打开失败', kind: 'warning' });
+    }
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+    if (!(target instanceof HTMLElement)) return false;
+    return !!target.closest('input, textarea, .el-dialog, .el-message-box, [contenteditable="true"]');
+}
 
 onMounted(async () => {
     div_center_panel.value.addEventListener("mouseenter", () => {
         if (cursor_store.need_change) {
             cursor_store.set_style('text')
         }
-    })
+    });
+
+    document.addEventListener("keydown", on_document_keydown);
+    event.listen<Array<string>>("tauri://drag-drop", (e) => {
+        const file = (e.payload as any).paths[0];
+        void fun_open_book(file);
+    }).then(unlisten => {
+        unlisten_drag_drop = unlisten;
+    });
+});
+
+onUnmounted(() => {
+    document.removeEventListener("keydown", on_document_keydown);
+    unlisten_drag_drop?.();
+    unlisten_drag_drop = null;
 });
 </script>
 
 <template>
     <div class="CenterView" ref="div_center_panel" v-loading="show_store.show_loading">
         <div class="reader-stage">
-            <View />
+            <View v-if="novel_store.format !== 'epub'" />
+            <EpubView v-else />
         </div>
         <ShowInfo v-show="show_store.show_prompt" />
     </div>

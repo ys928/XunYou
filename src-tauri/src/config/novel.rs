@@ -4,14 +4,17 @@ use std::sync::Arc;
 
 use super::{get_config, with_config, with_config_deferred};
 
-#[derive(Debug, Serialize, Deserialize, Clone, Default)]
+#[derive(Debug, Serialize, Deserialize, Clone, Default, PartialEq)]
 pub struct Bookmark {
     pub id: String,       //识别该书签的唯一id
     pub label: String,    //该标签的额外标注信息
-    pub chapter: u64,     //所属章节
-    pub line: u64,        //所属行
+    pub chapter: u64,     //所属章节（EPUB 下为 spine 索引）
+    pub line: u64,        //所属行（EPUB 下不使用）
     pub datetime: String, //创建日期
     pub content: String,  //简短内容，用于快捷展示
+    /// EPUB 书签的 CFI 定位（需求 §4.5：标注须保留可恢复的定位信息）
+    #[serde(default)]
+    pub cfi: Option<String>,
 }
 
 #[derive(Debug, Default, Clone, Deserialize, Serialize)]
@@ -55,6 +58,9 @@ pub struct NovelInfo {
     pub author: Option<String>,
     pub bookmarks: Vec<Bookmark>,
     pub record: Progress,
+    /// EPUB 阅读位置（CFI）；TXT 继续使用 `record`（需求 §5.2）
+    #[serde(default)]
+    pub position: Option<crate::book::BookPosition>,
     #[serde(default)]
     pub encoding: Option<String>,
 }
@@ -112,6 +118,7 @@ pub fn add_nov_record(path: &str, encoding: Option<&str>) -> String {
             author: None,
             bookmarks: Vec::new(),
             record: Progress::default(),
+            position: None,
             encoding: encoding.map(|s| s.to_string()),
         });
     });
@@ -184,4 +191,29 @@ pub fn del_nov_bookmark(book_id: &str, id: &str) {
 /// 按路径查找已有记录的 `book_id`（打开文件时用）
 pub fn book_id_for_path(path: &str) -> Option<String> {
     get_novel_record_by_path(path).map(|r| r.book_id)
+}
+
+/// 记录 EPUB 阅读位置（CFI，高频写：防抖落盘）
+pub fn set_nov_epub_progress(book_id: &str, cfi: &str) -> Result<(), String> {
+    with_config_deferred(
+        |cfg| match cfg.record.iter_mut().find(|r| r.book_id == book_id) {
+            Some(nov) => {
+                nov.position = Some(crate::book::BookPosition::Epub(crate::book::EpubPosition {
+                    cfi: cfi.to_string(),
+                }));
+                Ok(())
+            }
+            None => Err("没有找到该书籍".to_string()),
+        },
+    )
+}
+
+/// 读取 EPUB 阅读位置（CFI）
+pub fn get_nov_epub_progress(book_id: &str) -> Option<String> {
+    get_novel_record_by_id(book_id)
+        .and_then(|r| r.position)
+        .and_then(|p| match p {
+            crate::book::BookPosition::Epub(e) => Some(e.cfi),
+            _ => None,
+        })
 }

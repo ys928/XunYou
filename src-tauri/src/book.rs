@@ -66,21 +66,32 @@ impl From<TxtPosition> for Progress {
     }
 }
 
-/// EPUB 阅读会话占位：M2 接入 spine / 目录 / 章节 HTML 解析后补充字段
-#[allow(dead_code)] // M1 定型接口，M2 启用
+/// EPUB 目录项（扁平化后的导航点）：标题 + 对应 spine 索引
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EpubTocItem {
+    pub title: String,
+    pub spine_idx: usize,
+}
+
+/// EPUB 阅读会话：M2 起携带解析结果，配合 `epub.rs` 的文件句柄完成内容/资源加载
 #[derive(Debug, Default, Clone)]
 pub struct EpubSession {
     pub book_id: String,
+    /// 原文件路径（仅作定位/展示，M7 重定位时使用）
+    #[allow(dead_code)]
     pub path: String,
     pub title: String,
+    /// spine 中的章节数
+    pub spine_count: usize,
+    /// 目录（按文档顺序扁平化）
+    pub toc: Vec<EpubTocItem>,
 }
 
 /// 已打开书籍的阅读会话：Rust 侧统一的「当前在读书」抽象
 #[derive(Debug, Clone)]
 pub enum OpenedBook {
     Txt(Novel),
-    /// EPUB 会话（M2 构造）
-    #[allow(dead_code)] // M1 定型接口，M2 启用
+    /// EPUB 会话（M2 起由 epub.rs 构造）
     Epub(EpubSession),
 }
 
@@ -93,7 +104,6 @@ impl OpenedBook {
         }
     }
 
-    #[allow(dead_code)] // M1 定型接口，M2 区分格式时启用
     pub fn format(&self) -> BookFormat {
         match self {
             OpenedBook::Txt(_) => BookFormat::Txt,
@@ -106,6 +116,14 @@ impl OpenedBook {
         match self {
             OpenedBook::Txt(n) => Some(n),
             OpenedBook::Epub(_) => None,
+        }
+    }
+
+    /// EPUB 会话访问
+    pub fn as_epub(&self) -> Option<&EpubSession> {
+        match self {
+            OpenedBook::Txt(_) => None,
+            OpenedBook::Epub(e) => Some(e),
         }
     }
 
@@ -124,7 +142,10 @@ mod tests {
 
     #[test]
     fn book_position_txt_serde_roundtrip() {
-        let pos = BookPosition::Txt(TxtPosition { chapter: 3, line: 42 });
+        let pos = BookPosition::Txt(TxtPosition {
+            chapter: 3,
+            line: 42,
+        });
         let json = serde_json::to_string(&pos).unwrap();
         assert_eq!(json, r#"{"kind":"txt","chapter":3,"line":42}"#);
         let back: BookPosition = serde_json::from_str(&json).unwrap();
@@ -144,9 +165,18 @@ mod tests {
 
     #[test]
     fn txt_position_progress_conversion_lossless() {
-        let progress = Progress { chapter: 2, line: 9 };
+        let progress = Progress {
+            chapter: 2,
+            line: 9,
+        };
         let pos = TxtPosition::from(&progress);
-        assert_eq!(pos, TxtPosition { chapter: 2, line: 9 });
+        assert_eq!(
+            pos,
+            TxtPosition {
+                chapter: 2,
+                line: 9
+            }
+        );
         assert_eq!(Progress::from(pos), progress);
         assert!(matches!(BookPosition::from(pos), BookPosition::Txt(_)));
     }

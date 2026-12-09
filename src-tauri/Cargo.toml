@@ -38,6 +38,10 @@ tauri-plugin-dialog = "2"
 tauri-plugin-shell = "2"
 tauri-plugin-window-state = "2.2.1"
 tauri-plugin-opener = "2"
+epub = "2.1.6"
+ammonia = "4.2.6"
+url = "2.5.9"
+percent-encoding = "2.3.2"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-global-shortcut = "2"
@@ -50,3 +54,6 @@ opt-level = "z"   # Optimize for size.
 lto = true
 codegen-units = 1
 panic = "abort"
+
+[dev-dependencies]
+zip = { version = "9", default-features = false, features = ["deflate"] }

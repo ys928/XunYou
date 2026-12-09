@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::book::OpenedBook;
 use crate::config::novel::{
     add_nov_bookmark, add_nov_record, del_nov_bookmark, get_nov_bookmarks, get_nov_encoding,
-    get_nov_progress, set_nov_progress, Bookmark, BookFormat, Chapter, Progress,
+    get_nov_progress, set_nov_progress, BookFormat, Bookmark, Chapter, Progress,
 };
 use crate::txt_encoding::{self, EncodingPreview};
 
@@ -42,12 +42,34 @@ pub struct CataItem {
 
 static OPENED_BOOK: Mutex<Option<OpenedBook>> = Mutex::new(None);
 
+/// 以当前打开的会话执行操作（格式无关）
+pub(crate) fn with_opened_book<T>(
+    f: impl FnOnce(&OpenedBook) -> Result<T, String>,
+) -> Result<T, String> {
+    let novel = OPENED_BOOK.lock().unwrap();
+    f(novel.as_ref().ok_or("还没有打开该小说")?)
+}
+
 /// 以 TXT 会话执行操作；未打开书或当前是 EPUB 会话时返回错误
 fn with_txt_novel<T>(f: impl FnOnce(&Novel) -> Result<T, String>) -> Result<T, String> {
-    let novel = OPENED_BOOK.lock().unwrap();
-    let nov = novel.as_ref().ok_or("还没有打开该小说")?;
-    let txt = nov.as_txt().ok_or("EPUB 阅读将在后续版本支持该操作")?;
-    f(txt)
+    with_opened_book(|book| {
+        let txt = book.as_txt().ok_or("EPUB 阅读将在后续版本支持该操作")?;
+        f(txt)
+    })
+}
+
+/// 替换当前会话（打开新书时调用；同时结束可能存在的 EPUB 文件句柄）
+pub(crate) fn replace_opened_book(book: OpenedBook) {
+    // 打开 TXT 时丢弃残留的 EPUB 句柄，避免文件长期被占用
+    if matches!(book, OpenedBook::Txt(_)) {
+        crate::epub::novel_close_book();
+    }
+    *OPENED_BOOK.lock().unwrap() = Some(book);
+}
+
+/// 清空当前会话（不释放 EPUB 句柄；EPUB 侧由 novel_close_book 统一处理）
+pub(crate) fn clear_opened_book() {
+    *OPENED_BOOK.lock().unwrap() = None;
 }
 
 /// 打开文本格式小说内容
@@ -88,8 +110,7 @@ pub fn novel_open_txt(filepath: &str, encoding: Option<String>) -> Result<OpenTx
     let book_id = add_nov_record(filepath, Some(&outcome.encoding));
     nov.book_id = book_id.clone();
 
-    let mut novel = OPENED_BOOK.lock().unwrap();
-    *novel = Some(OpenedBook::Txt(nov));
+    replace_opened_book(OpenedBook::Txt(nov));
 
     Ok(OpenTxtResult {
         status: "ok".to_string(),
@@ -167,10 +188,11 @@ pub struct NovelMeta {
 
 #[tauri::command(async)]
 pub fn novel_get_meta() -> Result<NovelMeta, String> {
-    with_txt_novel(|nov| {
+    with_opened_book(|book| {
+        let nov = book.as_txt().ok_or("当前不是 TXT 会话")?;
         Ok(NovelMeta {
             book_id: nov.book_id.clone(),
-            format: BookFormat::Txt,
+            format: book.format(),
             progress: get_nov_progress(&nov.book_id)?,
             num_chapters: nov.chapters.len(),
             cata: nov
@@ -196,13 +218,7 @@ pub fn novel_get_num_chapters() -> Result<usize, String> {
 /// 各章段落行数，用于按当前页容量估算全书剩余页数
 #[tauri::command(async)]
 pub fn novel_get_chapter_line_counts() -> Result<Vec<usize>, String> {
-    with_txt_novel(|nov| {
-        Ok(nov
-            .chapters
-            .iter()
-            .map(|c| c.lines.len())
-            .collect())
-    })
+    with_txt_novel(|nov| Ok(nov.chapters.iter().map(|c| c.lines.len()).collect()))
 }
 
 #[tauri::command(async)]

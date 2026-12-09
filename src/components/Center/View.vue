@@ -1,13 +1,10 @@
 <script setup lang="ts">
 import { Ref, ref, onMounted, onUnmounted, nextTick, reactive, watch, shallowRef } from 'vue';
-import { event, } from '@tauri-apps/api';
 import { useNovelStore } from '../../store/novel';
 import { useStyleStore } from '../../store/style';
 import { useShowStore } from '../../store/show';
 import { Bookmark } from '../../api/novel';
-import { ElMessage, ElMessageBox, ElInput, ElDialog, ElButton } from 'element-plus';
-import * as dialog from "@tauri-apps/plugin-dialog"
-import * as fs from "@tauri-apps/plugin-fs"
+import { ElMessage, ElInput, ElDialog, ElButton } from 'element-plus';
 import {
 	ReaderPage,
 	calcBookPager,
@@ -34,8 +31,6 @@ const dev_menu = ref() as Ref<HTMLElement>;
 
 const is_show_menu = ref(false);
 const show_edit_remark = ref(false);
-
-let unlisten_drag_drop: (() => void) | null = null;
 
 function on_document_click(e: MouseEvent) {
 	if (dev_menu.value !== undefined && dev_menu.value !== null && !dev_menu.value.contains(e.target as Node)) {
@@ -103,13 +98,6 @@ onMounted(async () => {
 	document.addEventListener("click", on_document_click);
 	document.addEventListener("keydown", on_keydown);
 
-	event.listen<Array<string>>("tauri://drag-drop", (e) => {
-		const file = (e.payload as any).paths[0];
-		fun_open_novel(file);
-	}).then(unlisten => {
-		unlisten_drag_drop = unlisten;
-	});
-
 	const target = ref_book.value || ref_stage.value;
 	if (target) {
 		resizeObserver = new ResizeObserver(() => {
@@ -136,46 +124,13 @@ onMounted(async () => {
 onUnmounted(() => {
 	document.removeEventListener("click", on_document_click);
 	document.removeEventListener("keydown", on_keydown);
-	unlisten_drag_drop?.();
-	unlisten_drag_drop = null;
 	resizeObserver?.disconnect();
 	if (resizeTimer) clearTimeout(resizeTimer);
 	if (wheelResetTimer) clearTimeout(wheelResetTimer);
 });
 
 async function on_keydown(e: KeyboardEvent) {
-	if (e.ctrlKey && e.key === 'o') {
-		const selected = await dialog.open({
-			multiple: false,
-			filters: [{
-				name: '小说文件',
-				extensions: ['txt']
-			}]
-		});
-		if (selected === null) return;
-		fun_open_novel(selected);
-		return;
-	}
-
 	if (isTypingTarget(e.target)) return;
-	if (e.ctrlKey && e.key === 'x') {
-		e.preventDefault();
-		const ret = await ElMessageBox.confirm("确定要关闭当前小说？", '注意', {
-			confirmButtonText: '关闭',
-			cancelButtonText: '取消',
-			type: 'warning'
-		});
-		if (ret == 'confirm') {
-			novel_store.close();
-			pages.value = [];
-			pageIndex.value = 0;
-			frontView.value = { page: emptyPage(), pageNo: 1, remaining: 0, chapterPages: 1 };
-			underView.value = { page: emptyPage(), pageNo: 1, remaining: 0, chapterPages: 1 };
-			show_store.set_prompt(true);
-			ElMessage.success("关闭成功");
-		}
-		return;
-	}
 
 	if (e.ctrlKey || e.altKey || e.metaKey) return;
 
@@ -187,20 +142,6 @@ async function on_keydown(e: KeyboardEvent) {
 	} else if (prevKeys.includes(e.key)) {
 		e.preventDefault();
 		turnPage('prev');
-	}
-}
-
-async function fun_open_novel(path: string) {
-	const b = await fs.exists(path);
-	if (!b) {
-		await dialog.message('小说不存在！', { title: '打开失败', kind: 'warning' });
-		return;
-	}
-
-	if (path.endsWith(".txt")) {
-		await novel_store.open(path);
-	} else {
-		await dialog.message('不支持该类型文件！', { title: '打开失败', kind: 'warning' });
 	}
 }
 

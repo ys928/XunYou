@@ -6,6 +6,7 @@ import { useShowStore } from './show'
 import { ElMessage } from 'element-plus'
 import * as dialog from "@tauri-apps/plugin-dialog"
 import * as fs from "@tauri-apps/plugin-fs"
+import { spine_idx_from_cfi } from '../reader/cfi'
 
 type Chapter = {
     /// 每章标题
@@ -32,6 +33,18 @@ export const useNovelStore = defineStore('novel', () => {
 
     // 当前书籍格式（M1 仅 txt 可打开；M2 接入 epub）
     const format = ref<BookFormat>('txt');
+
+    // EPUB：当前章节渲染 HTML（滚动阅读）
+    const show_html = ref('');
+
+    // EPUB：当前阅读位置 CFI（由 EpubView 计算并回写）
+    const epub_cfi = ref('');
+
+    // EPUB：待恢复的 CFI（打开/跳转书签时置位，由 EpubView 消费）
+    const epub_restore = ref<string | null>(null);
+
+    // EPUB：spine 章节总数
+    const spine_count = ref(0);
 
     // 当前文本编码
     const encoding = ref('UTF-8');
@@ -151,6 +164,9 @@ export const useNovelStore = defineStore('novel', () => {
             await dialog.message('小说不存在！', { title: '打开失败', kind: 'warning' });
             return false;
         }
+        if (filepath.toLowerCase().endsWith('.epub')) {
+            return await open_epub(filepath);
+        }
         show_store.set_loading(true);
 
         if (filepath.endsWith('.txt')) {
@@ -186,10 +202,85 @@ export const useNovelStore = defineStore('novel', () => {
         return false;
     }
 
+    // 打开 EPUB：解析包结构 → 取目录/书签/进度 → 加载起始章节
+    async function open_epub(filepath: string) {
+        show_store.set_loading(true);
+        try {
+            const ret = await Novel.open_epub(filepath);
+            path.value = filepath;
+            book_id.value = ret.book_id;
+            name.value = ret.title;
+            format.value = 'epub';
+
+            const meta = await Novel.epub_get_meta();
+            cata.value = meta.toc.map(t => ({ title: t.title, idx: t.spine_idx }));
+            bookmark.value = meta.bookmarks;
+            spine_count.value = meta.spine_count;
+
+            const restore = meta.progress_cfi || '';
+            const start_ch = (restore ? spine_idx_from_cfi(restore) : null) ?? 0;
+            epub_cfi.value = restore;
+            await load_epub_chapter(start_ch);
+            epub_restore.value = restore || null;
+
+            show_store.set_prompt(false);
+            isopen.value = true;
+            set_pager_state({
+                chapterPage: start_ch + 1,
+                chapterPageCount: 1,
+                remainingPages: 0,
+                bookPage: start_ch + 1,
+                bookPages: meta.spine_count,
+            });
+            show_store.set_loading(false);
+            return true;
+        } catch (e) {
+            show_store.set_loading(false);
+            if (!isopen.value) {
+                show_store.set_prompt(true);
+            }
+            await dialog.message(String(e), { title: '打开失败', kind: 'error' });
+            return false;
+        }
+    }
+
+    // 加载 EPUB 指定 spine 章节并刷新状态栏
+    async function load_epub_chapter(idx: number) {
+        const ch = await Novel.epub_chapter(idx);
+        cur_ch_idx.value = idx;
+        show_html.value = ch.html;
+        set_pager_state({
+            chapterPage: idx + 1,
+            chapterPageCount: 1,
+            remainingPages: 0,
+            bookPage: idx + 1,
+            bookPages: spine_count.value,
+        });
+    }
+
+    // EpubView 回写当前 CFI 并防抖持久化（滚动高频写走后端防抖）
+    function set_epub_cfi(cfi: string) {
+        epub_cfi.value = cfi;
+        void save_record();
+    }
+
+    // 取走待恢复的 CFI（只消费一次）
+    function consume_epub_restore(): string | null {
+        const cfi = epub_restore.value;
+        epub_restore.value = null;
+        return cfi;
+    }
+
     async function close() {
         isopen.value = false;
+        // 释放后端会话（EPUB 文件句柄等）
+        await invoke("novel_close_book").catch(() => { });
         book_id.value = '';
         format.value = 'txt';
+        show_html.value = '';
+        epub_cfi.value = '';
+        epub_restore.value = null;
+        spine_count.value = 0;
         encoding.value = 'UTF-8';
         cata.value = [];
         chapter_line_counts.value = [];
@@ -232,6 +323,15 @@ export const useNovelStore = defineStore('novel', () => {
     }
 
     async function next_chapter() {
+        if (format.value === 'epub') {
+            if (cur_ch_idx.value >= spine_count.value - 1) {
+                return false;
+            }
+            epub_cfi.value = '';
+            await load_epub_chapter(cur_ch_idx.value + 1);
+            save_record();
+            return true;
+        }
         if (cur_ch_idx.value >= num_chapters - 1) {
             return false;
         }
@@ -242,6 +342,15 @@ export const useNovelStore = defineStore('novel', () => {
     }
 
     async function prev_chapter() {
+        if (format.value === 'epub') {
+            if (cur_ch_idx.value <= 0) {
+                return false;
+            }
+            epub_cfi.value = '';
+            await load_epub_chapter(cur_ch_idx.value - 1);
+            save_record();
+            return true;
+        }
         if (cur_ch_idx.value > 0) {
             show_chapter.value = await Novel.get_chapter(cur_ch_idx.value - 1);
             cur_ch_idx.value -= 1;
@@ -252,6 +361,11 @@ export const useNovelStore = defineStore('novel', () => {
     }
 
     async function set_show_chapter(chap: number) {
+        if (format.value === 'epub') {
+            epub_cfi.value = '';
+            await load_epub_chapter(chap);
+            return;
+        }
         show_chapter.value = await Novel.get_chapter(chap);
         cur_ch_idx.value = chap;
         save_record();
@@ -272,6 +386,11 @@ export const useNovelStore = defineStore('novel', () => {
     }
 
     async function save_record() {
+        if (format.value === 'epub') {
+            if (!epub_cfi.value) return;
+            await Novel.epub_set_progress(epub_cfi.value);
+            return;
+        }
         await Novel.save_record({
             chapter: cur_ch_idx.value,
             line: cur_line_idx.value,
@@ -279,8 +398,16 @@ export const useNovelStore = defineStore('novel', () => {
     }
 
     async function jump_to_bookmark(index: number) {
+        const bm = bookmark.value[index];
+        if (format.value === 'epub') {
+            // 先同步位置再加载章节，保证滚动回顶后进度指向书签处
+            epub_cfi.value = bm.cfi || '';
+            await load_epub_chapter(bm.chapter);
+            epub_restore.value = bm.cfi || null;
+            return;
+        }
         call_jump_fun(bookmark.value[index].chapter, bookmark.value[index].line);
     }
 
-    return { name, path, book_id, format, encoding, encoding_dialog, cur_ch_idx, cur_line_idx, show_chapter, bookmark, isopen, cata, chapter_line_counts, chapter_page, chapter_page_count, remaining_pages, book_page, book_pages, set_pager_state, set_line, open, close, jump_to_bookmark, add_bookmark, del_bookmark, next_chapter, prev_chapter, set_show_chapter, set_jump_fun, call_jump_fun, show_encoding_picker, apply_encoding, close_encoding_dialog };
+    return { name, path, book_id, format, show_html, epub_cfi, epub_restore, spine_count, set_epub_cfi, consume_epub_restore, encoding, encoding_dialog, cur_ch_idx, cur_line_idx, show_chapter, bookmark, isopen, cata, chapter_line_counts, chapter_page, chapter_page_count, remaining_pages, book_page, book_pages, set_pager_state, set_line, open, close, jump_to_bookmark, add_bookmark, del_bookmark, next_chapter, prev_chapter, set_show_chapter, set_jump_fun, call_jump_fun, show_encoding_picker, apply_encoding, close_encoding_dialog };
 })

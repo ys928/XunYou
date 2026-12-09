@@ -1,8 +1,8 @@
 use super::novel::BookFormat;
 use super::AppConfigInfo;
 
-/// 当前配置 schema 版本（见 `docs/phase-a-development-plan.md`）
-pub const CURRENT_SCHEMA_VERSION: u32 = 1;
+/// 当前配置 schema 版本（见 `docs/phase-a-development-plan.md` §5）
+pub const CURRENT_SCHEMA_VERSION: u32 = 2;
 
 /// 对内存中的配置执行迁移；若有改动返回 `true`（调用方负责落盘）。
 pub fn apply_migrations(cfg: &mut AppConfigInfo) -> bool {
@@ -18,6 +18,11 @@ pub fn apply_migrations(cfg: &mut AppConfigInfo) -> bool {
     let mut changed = false;
     if cfg.schema_version < 1 {
         migrate_to_v1(cfg);
+        changed = true;
+    }
+    // v1 -> v2：新增 EPUB CFI 位置与书签 cfi 字段，均为 serde default，
+    // 旧记录缺省为空即可，无需回填；此处仅推进版本号并落盘。
+    if cfg.schema_version < CURRENT_SCHEMA_VERSION {
         cfg.schema_version = CURRENT_SCHEMA_VERSION;
         changed = true;
     }
@@ -83,7 +88,7 @@ mod tests {
 
         let changed = apply_migrations(&mut cfg);
         assert!(changed);
-        assert_eq!(cfg.schema_version, 1);
+        assert_eq!(cfg.schema_version, CURRENT_SCHEMA_VERSION);
         assert!(!cfg.record[0].book_id.is_empty());
         assert_eq!(cfg.record[0].format, BookFormat::Txt);
         assert_eq!(cfg.record[0].record.chapter, 2);
@@ -104,5 +109,24 @@ mod tests {
         };
         apply_migrations(&mut cfg);
         assert_eq!(cfg.record[0].format, BookFormat::Epub);
+    }
+
+    #[test]
+    fn migrate_v1_to_v2_keeps_book_id_and_bumps_version() {
+        let mut cfg = AppConfigInfo {
+            appinfo: AppInfo::default(),
+            record: vec![NovelInfo {
+                book_id: "fixed-id".to_string(),
+                path: "/x/a.epub".to_string(),
+                name: "a".to_string(),
+                format: BookFormat::Epub,
+                ..NovelInfo::default()
+            }],
+            styleinfo: StyleInfo::default(),
+            schema_version: 1,
+        };
+        assert!(apply_migrations(&mut cfg));
+        assert_eq!(cfg.schema_version, 2);
+        assert_eq!(cfg.record[0].book_id, "fixed-id");
     }
 }

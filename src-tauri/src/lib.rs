@@ -2,6 +2,7 @@
 
 mod book;
 mod config;
+mod epub;
 mod novel;
 mod txt_encoding;
 
@@ -39,7 +40,14 @@ pub fn run() {
             novel::novel_add_bookmark,
             novel::novel_del_bookmark,
             novel::novel_set_progress,
+            epub::novel_open_epub,
+            epub::novel_epub_chapter,
+            epub::novel_epub_get_meta,
+            epub::novel_epub_set_progress,
+            epub::novel_close_book,
         ])
+        // EPUB 内部资源（图片等）通过自定义协议回源，仅限当前打开书籍
+        .register_uri_scheme_protocol("epub", |_ctx, request| epub::handle_epub_resource(request))
         .build(tauri::generate_context!())
         .expect("error while running tauri application")
         .run(|_app, event| {

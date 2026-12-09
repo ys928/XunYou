@@ -16,10 +16,11 @@ type Record = {
 export type Bookmark = {
     id: string, //识别该书签的唯一id
     label: string, //该标签的额外标注信息
-    chapter: number, //所属章节
-    line: number, //所属行
+    chapter: number, //所属章节（EPUB 下为 spine 索引）
+    line: number, //所属行（EPUB 下不使用）
     datetime: string, //创建日期
     content: string, //简短文章内容
+    cfi?: string | null, //EPUB 书签的 CFI 定位
 }
 
 export type CataItem = {
@@ -65,6 +66,34 @@ export type NovelMeta = {
     chapter_line_counts: number[],
 }
 
+export type OpenEpubResult = {
+    status: "ok",
+    book_id: string,
+    title: string,
+    spine_count: number,
+    toc: EpubTocItem[],
+}
+
+export type EpubTocItem = {
+    title: string,
+    spine_idx: number,
+}
+
+export type EpubChapter = {
+    title: string,
+    html: string,
+}
+
+export type EpubMeta = {
+    book_id: string,
+    format: BookFormat,
+    title: string,
+    spine_count: number,
+    toc: EpubTocItem[],
+    bookmarks: Bookmark[],
+    progress_cfi: string | null,
+}
+
 export class Novel {
     static async open_txt(filepath: string, encoding?: string | null): Promise<OpenTxtResult> {
         return await invoke<OpenTxtResult>("novel_open_txt", {
@@ -91,5 +120,21 @@ export class Novel {
 
     static async save_record(record: Record) {
         return await invoke<boolean>("novel_set_progress", { record: record });
+    }
+
+    static async open_epub(filepath: string): Promise<OpenEpubResult> {
+        return await invoke<OpenEpubResult>("novel_open_epub", { filepath });
+    }
+
+    static async epub_get_meta(): Promise<EpubMeta> {
+        return await invoke<EpubMeta>("novel_epub_get_meta");
+    }
+
+    static async epub_chapter(spine_idx: number): Promise<EpubChapter> {
+        return await invoke<EpubChapter>("novel_epub_chapter", { spineIdx: spine_idx });
+    }
+
+    static async epub_set_progress(cfi: string) {
+        return await invoke("novel_epub_set_progress", { cfi });
     }
 }
