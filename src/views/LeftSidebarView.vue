@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Ref, onMounted, reactive, ref } from 'vue';
+import { Ref, onMounted, onUnmounted, reactive, ref } from 'vue';
 import HistoryPanel from '../components/LeftSidebar/HistoryPanel.vue'
 import Catalogue from '../components/LeftSidebar/Catalogue.vue';
 import Toolbox from '../components/LeftSidebar/Toolbox.vue';
@@ -15,6 +15,41 @@ const div_left_panel = ref();
 
 let cur_show_panel = '';
 
+let drag_posX = 0;
+let drag_panelW = 0;
+let drag_active = false;
+
+function on_document_mousedown(e: MouseEvent) {
+    if (e.target === div_divid_line.value) {
+        drag_active = true;
+        div_divid_line.value.style.opacity = '1';
+        cursor_store.set_change(false);
+        drag_posX = e.pageX;
+        drag_panelW = div_content.value.offsetWidth;
+    }
+}
+
+function on_document_mouseup(_e: MouseEvent) {
+    drag_active = false;
+    cursor_store.set_change(true);
+    if (div_divid_line.value) {
+        div_divid_line.value.style.opacity = '0';
+    }
+}
+
+function on_document_mousemove(e: MouseEvent) {
+    if (drag_active) {
+        let diffX = e.pageX - drag_posX;
+        if (drag_panelW + diffX < 180) {
+            div_content.value.style.width = "180px";
+        } else if (drag_panelW + diffX > 420) {
+            div_content.value.style.width = "420px";
+        } else {
+            div_content.value.style.width = (drag_panelW + diffX) + "px";
+        }
+    }
+}
+
 const BarItems = reactive([
     { name: 'history', show: false },
     { name: 'catalogue', show: false },
@@ -23,37 +58,9 @@ const BarItems = reactive([
 ]);
 
 onMounted(() => {
-    let posX: number;
-    let panelW: number;
-    let act_divid = false;
-    document.addEventListener("mousedown", e => {
-        if (e.target === div_divid_line.value) {
-            act_divid = true;
-            div_divid_line.value.style.opacity = '1';
-            cursor_store.set_change(false);
-            posX = e.pageX;
-            panelW = div_content.value.offsetWidth;
-        }
-    });
-    document.addEventListener("mouseup", _e => {
-        act_divid = false;
-        cursor_store.set_change(true);
-        if (div_divid_line.value) {
-            div_divid_line.value.style.opacity = '0';
-        }
-    });
-    document.addEventListener("mousemove", e => {
-        if (act_divid) {
-            let diffX = e.pageX - posX;
-            if (panelW + diffX < 180) {
-                div_content.value.style.width = "180px";
-            } else if (panelW + diffX > 420) {
-                div_content.value.style.width = "420px";
-            } else {
-                div_content.value.style.width = (panelW + diffX) + "px";
-            }
-        }
-    });
+    document.addEventListener("mousedown", on_document_mousedown);
+    document.addEventListener("mouseup", on_document_mouseup);
+    document.addEventListener("mousemove", on_document_mousemove);
     div_divid_line.value.addEventListener("mouseenter", () => {
         if (cursor_store.need_change) {
             cursor_store.set_style('ew-resize')
@@ -65,6 +72,12 @@ onMounted(() => {
             div_divid_line.value.style.opacity = '0';
         }
     })
+});
+
+onUnmounted(() => {
+    document.removeEventListener("mousedown", on_document_mousedown);
+    document.removeEventListener("mouseup", on_document_mouseup);
+    document.removeEventListener("mousemove", on_document_mousemove);
 });
 
 function left_panel_mo() {

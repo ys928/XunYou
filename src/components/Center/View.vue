@@ -35,6 +35,14 @@ let dev_menu = ref() as Ref<HTMLElement>;
 const is_show_menu = ref(false);
 const show_edit_remark = ref(false);
 
+let unlisten_drag_drop: (() => void) | null = null;
+
+function on_document_click(e: MouseEvent) {
+	if (dev_menu.value !== undefined && dev_menu.value !== null && !dev_menu.value.contains(e.target as Node)) {
+		is_show_menu.value = false;
+	}
+}
+
 const bookmark: Bookmark = reactive({
 	id: '',
 	chapter: 0,
@@ -92,17 +100,15 @@ function isTypingTarget(target: EventTarget | null): boolean {
 onMounted(async () => {
 	novel_store.set_jump_fun(fun_jump);
 
-	document.addEventListener("click", e => {
-		if (dev_menu.value !== undefined && dev_menu.value !== null && !dev_menu.value.contains(e.target as Node)) {
-			is_show_menu.value = false;
-		}
-	})
+	document.addEventListener("click", on_document_click);
 	document.addEventListener("keydown", on_keydown);
 
 	event.listen<Array<string>>("tauri://drag-drop", (e) => {
 		let file = (e.payload as any).paths[0];
 		fun_open_novel(file);
-	})
+	}).then(unlisten => {
+		unlisten_drag_drop = unlisten;
+	});
 
 	const target = ref_book.value || ref_stage.value;
 	if (target) {
@@ -128,7 +134,10 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+	document.removeEventListener("click", on_document_click);
 	document.removeEventListener("keydown", on_keydown);
+	unlisten_drag_drop?.();
+	unlisten_drag_drop = null;
 	resizeObserver?.disconnect();
 	if (resizeTimer) clearTimeout(resizeTimer);
 	if (wheelResetTimer) clearTimeout(wheelResetTimer);

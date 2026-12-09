@@ -2,7 +2,7 @@
 import Titlebar from './components/Titlebar.vue';
 import Statusbar from './components/Statusbar.vue';
 import EncodingPicker from './components/EncodingPicker.vue';
-import { onBeforeMount, onMounted } from 'vue';
+import { onBeforeMount, onMounted, onUnmounted } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
 import { useStyleStore } from './store/style';
 import { useCursorStore } from './store/cursor';
@@ -17,6 +17,18 @@ type app_style = {
 const style_store = useStyleStore();
 const cursor_store = useCursorStore();
 
+function on_document_keydown(e: KeyboardEvent) {
+  if ((e.key === 'f' || e.key === 'F') && e.ctrlKey) {
+    e.preventDefault();
+  }
+  if ((e.key === 'p' || e.key === 'P') && e.ctrlKey) {
+    e.preventDefault();
+  }
+  if ((e.key === 'X' || e.key === 'x') && e.ctrlKey && e.shiftKey) {
+    e.preventDefault();
+  }
+}
+
 onBeforeMount(async () => {
   let setting = await invoke<app_style>("cfg_app_get_style", {});
   style_store.set(setting.font_size, setting.font_weight, setting.font_family, setting.line_height);
@@ -26,17 +38,11 @@ onMounted(() => {
   document.oncontextmenu = () => {
     return false;
   }
-  document.addEventListener("keydown", e => {
-    if ((e.key === 'f' || e.key === 'F') && e.ctrlKey) {
-      e.preventDefault();
-    }
-    if ((e.key === 'p' || e.key === 'P') && e.ctrlKey) {
-      e.preventDefault();
-    }
-    if ((e.key === 'X' || e.key === 'x') && e.ctrlKey && e.shiftKey) {
-      e.preventDefault();
-    }
-  });
+  document.addEventListener("keydown", on_document_keydown);
+});
+
+onUnmounted(() => {
+  document.removeEventListener("keydown", on_document_keydown);
 });
 </script>
 

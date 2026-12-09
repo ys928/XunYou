@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, Ref } from 'vue';
+import { ref, onMounted, onUnmounted, Ref } from 'vue';
 import { useNovelStore } from '../../store/novel';
 import { ElScrollbar, ElPopover } from 'element-plus';
 
@@ -8,6 +8,12 @@ const is_show_menu = ref(false);
 const dev_menu = ref();
 const div_bookmarks = ref() as Ref<HTMLElement>;
 let cur_index = -1;
+
+function on_document_click(e: MouseEvent) {
+    if (dev_menu.value !== undefined && dev_menu.value !== null && !dev_menu.value.contains(e.target)) {
+        is_show_menu.value = false;
+    }
+}
 
 onMounted(() => {
     div_bookmarks.value.oncontextmenu = (e: MouseEvent) => {
@@ -29,11 +35,11 @@ onMounted(() => {
         }
     }
 
-    document.addEventListener("click", e => {
-        if (dev_menu.value !== undefined && dev_menu.value !== null && !dev_menu.value.contains(e.target)) {
-            is_show_menu.value = false;
-        }
-    })
+    document.addEventListener("click", on_document_click);
+});
+
+onUnmounted(() => {
+    document.removeEventListener("click", on_document_click);
 });
 
 function dclick_mark(index: number) {

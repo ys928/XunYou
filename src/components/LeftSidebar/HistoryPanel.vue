@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { invoke } from '@tauri-apps/api/core';
-import { onMounted, reactive, Ref, ref } from 'vue';
+import { onMounted, onUnmounted, reactive, Ref, ref } from 'vue';
 import { useNovelStore } from '../../store/novel';
 import { ElScrollbar, ElInput } from 'element-plus';
 
@@ -18,6 +18,12 @@ const records_novel = reactive([]) as Array<type_record_novel>;
 const show_records_novel = reactive([]) as Array<type_record_novel>;
 const is_show_menu = ref(false);
 let cur_index: number;
+
+function on_document_click(e: MouseEvent) {
+    if (dev_menu.value !== undefined && dev_menu.value !== null && !dev_menu.value.contains(e.target)) {
+        is_show_menu.value = false;
+    }
+}
 
 function dclick_novel(index: number) {
     novel_store.open(show_records_novel[index].path);
@@ -49,11 +55,11 @@ onMounted(async () => {
             cur_index = index;
         }
     }
-    document.addEventListener("click", e => {
-        if (dev_menu.value !== undefined && dev_menu.value !== null && !dev_menu.value.contains(e.target)) {
-            is_show_menu.value = false;
-        }
-    })
+    document.addEventListener("click", on_document_click);
+});
+
+onUnmounted(() => {
+    document.removeEventListener("click", on_document_click);
 });
 
 async function del_record() {
