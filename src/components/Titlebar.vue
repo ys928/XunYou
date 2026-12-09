@@ -46,10 +46,12 @@ function loadTheme() {
         localStorage.setItem('style_mode', 'light');
         document.documentElement.classList.remove('dark');
         document.documentElement.classList.add('light');
+        invoke("cfg_set_app_theme", { theme: 'light' });
     } else {
         localStorage.setItem('style_mode', 'dark');
         document.documentElement.classList.remove('light');
         document.documentElement.classList.add('dark');
+        invoke("cfg_set_app_theme", { theme: 'dark' });
     }
     document.head.appendChild(link);
 }
