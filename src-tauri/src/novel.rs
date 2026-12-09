@@ -58,7 +58,7 @@ pub fn novel_open_txt(filepath: &str, encoding: Option<String>) -> Result<OpenTx
     let outcome = if let Some(label) = forced {
         txt_encoding::decode_with_label(&bytes, label)?
     } else {
-        let hint = get_nov_encoding(&name);
+        let hint = get_nov_encoding(filepath);
         txt_encoding::detect_and_decode(&bytes, hint.as_deref(), is_title)?
     };
 
@@ -148,7 +148,7 @@ pub fn novel_get_progress() -> Result<Progress, String> {
         return Err("还没有打开该小说".to_string());
     }
     let nov = novel.as_ref().unwrap();
-    let rec = get_nov_progress(&nov.name)?;
+    let rec = get_nov_progress(&nov.path)?;
     Ok(rec)
 }
 
@@ -199,7 +199,7 @@ pub fn novel_get_bookmark() -> Result<Vec<Bookmark>, String> {
     if novel.is_none() {
         return Err("还没有打开该小说".to_string());
     }
-    let bookmarks = get_nov_bookmarks(&novel.as_ref().unwrap().name);
+    let bookmarks = get_nov_bookmarks(&novel.as_ref().unwrap().path);
     Ok(bookmarks)
 }
 
@@ -210,7 +210,7 @@ pub fn novel_add_bookmark(mark: Bookmark) -> Result<(), String> {
         return Err("还没有打开该小说".to_string());
     }
     let nov = novel.as_mut().unwrap();
-    add_nov_bookmark(nov.name.as_str(), mark);
+    add_nov_bookmark(nov.path.as_str(), mark);
     Ok(())
 }
 
@@ -221,7 +221,7 @@ pub fn novel_del_bookmark(id: String) -> Result<(), String> {
         return Err("还没有打开该小说".to_string());
     }
     let nov = novel.as_ref().unwrap();
-    del_nov_bookmark(&nov.name, &id);
+    del_nov_bookmark(&nov.path, &id);
     Ok(())
 }
 
@@ -233,7 +233,7 @@ pub fn novel_set_progress(record: Progress) -> Result<(), String> {
         return Err("还没有打开该小说".to_string());
     }
     let nov = novel.as_ref().unwrap();
-    set_nov_progress(&nov.name, record)?;
+    set_nov_progress(&nov.path, record)?;
     Ok(())
 }
 

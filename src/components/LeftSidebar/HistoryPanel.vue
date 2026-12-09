@@ -60,7 +60,7 @@ async function del_record() {
     if (cur_index == -1) return;
 
     await invoke("cfg_nov_del_record", {
-        name: records_novel[cur_index].name
+        path: records_novel[cur_index].path
     });
 
     records_novel.splice(cur_index, 1);
