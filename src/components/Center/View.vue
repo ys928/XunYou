@@ -140,7 +140,7 @@ async function on_keydown(e: KeyboardEvent) {
 			multiple: false,
 			filters: [{
 				name: '小说文件',
-				extensions: ['novel', 'txt']
+				extensions: ['txt']
 			}]
 		});
 		if (selected === null) return;
@@ -189,8 +189,7 @@ async function fun_open_novel(path: string) {
 		return;
 	}
 
-	if (path.endsWith(".novel")) {
-	} else if (path.endsWith(".txt")) {
+	if (path.endsWith(".txt")) {
 		await novel_store.open(path);
 	} else {
 		await dialog.message('不支持该类型文件！', { title: '打开失败', kind: 'warning' });

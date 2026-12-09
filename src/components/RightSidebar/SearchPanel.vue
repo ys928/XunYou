@@ -36,7 +36,7 @@ onMounted(async () => {
         all_novel.splice(0);
         show_novel_list.value.splice(0);
         all_novel = await FS.read_dir(p as string);
-        all_novel = all_novel.filter(e => e.name!.endsWith(".novel") || e.name!.endsWith(".txt"));
+        all_novel = all_novel.filter(e => e.name!.endsWith(".txt"));
         show_loading.value = false;
         let max = 100 < all_novel.length ? 100 : all_novel.length;
         for (let i = 0; i < max; i++) {
@@ -58,7 +58,7 @@ async function choose_dir() {
     show_novel_list.value.splice(0);
 
     all_novel = await FS.read_dir(p as string);
-    all_novel = all_novel.filter(e => e.name!.endsWith(".novel") || e.name!.endsWith(".txt"));
+    all_novel = all_novel.filter(e => e.name!.endsWith(".txt"));
 
     show_loading.value = false;
     let max = 100 < all_novel.length ? 100 : all_novel.length;
