@@ -113,9 +113,10 @@ export const useNovelStore = defineStore('novel', () => {
     }
 
     async function finish_open() {
-        const re = await Novel.get_progress();
-        cur_ch_idx.value = re.chapter ?? 0;
-        cur_line_idx.value = re.line ?? 0;
+        // 一次 IPC 取回打开所需的全部元数据，替代原先 4~5 次串行往返
+        const meta = await Novel.get_meta();
+        cur_ch_idx.value = meta.progress.chapter ?? 0;
+        cur_line_idx.value = meta.progress.line ?? 0;
         try {
             show_chapter.value = await Novel.get_chapter(cur_ch_idx.value);
         } catch {
@@ -124,14 +125,10 @@ export const useNovelStore = defineStore('novel', () => {
             show_chapter.value = await Novel.get_chapter(0);
         }
         show_store.set_prompt(false);
-        num_chapters = await Novel.get_num_chapters();
-        cata.value = await Novel.get_cata();
-        bookmark.value = await Novel.get_bookmark();
-        try {
-            chapter_line_counts.value = await Novel.get_chapter_line_counts();
-        } catch {
-            chapter_line_counts.value = [];
-        }
+        num_chapters = meta.num_chapters;
+        cata.value = meta.cata;
+        bookmark.value = meta.bookmarks;
+        chapter_line_counts.value = meta.chapter_line_counts ?? [];
         isopen.value = true;
         await nextTick();
         await call_jump_fun(cur_ch_idx.value, cur_line_idx.value);

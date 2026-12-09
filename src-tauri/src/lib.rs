@@ -29,6 +29,7 @@ pub fn run() {
             novel::novel_open_txt,
             novel::novel_preview_encodings,
             novel::novel_get_chapter,
+            novel::novel_get_meta,
             novel::novel_get_progress,
             novel::novel_get_num_chapters,
             novel::novel_get_chapter_line_counts,

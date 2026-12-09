@@ -52,6 +52,14 @@ export function encoding_display_name(encoding: string): string {
     }
 }
 
+export type NovelMeta = {
+    progress: Record,
+    num_chapters: number,
+    cata: CataItem[],
+    bookmarks: Bookmark[],
+    chapter_line_counts: number[],
+}
+
 export class Novel {
     static async open_txt(filepath: string, encoding?: string | null): Promise<OpenTxtResult> {
         return await invoke<OpenTxtResult>("novel_open_txt", {
@@ -68,24 +76,8 @@ export class Novel {
         return await invoke<Chapter>("novel_get_chapter", { idx: idx });
     }
 
-    static async get_progress() {
-        return await invoke<Record>("novel_get_progress");
-    }
-
-    static async get_num_chapters() {
-        return await invoke<number>("novel_get_num_chapters");
-    }
-
-    static async get_chapter_line_counts() {
-        return await invoke<Array<number>>("novel_get_chapter_line_counts");
-    }
-
-    static async get_cata() {
-        return await invoke<Array<CataItem>>("novel_get_cata");
-    }
-
-    static async get_bookmark() {
-        return await invoke<Array<Bookmark>>("novel_get_bookmark");
+    static async get_meta() {
+        return await invoke<NovelMeta>("novel_get_meta");
     }
 
     static async add_bookmark(mark: Bookmark) {

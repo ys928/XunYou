@@ -152,6 +152,37 @@ pub fn novel_get_progress() -> Result<Progress, String> {
     Ok(rec)
 }
 
+/// 打开小说所需的全部元数据，一次 IPC 返回，避免前端串行多次往返
+#[derive(Debug, Clone, Serialize)]
+pub struct NovelMeta {
+    pub progress: Progress,
+    pub num_chapters: usize,
+    pub cata: Vec<CataItem>,
+    pub bookmarks: Vec<Bookmark>,
+    pub chapter_line_counts: Vec<usize>,
+}
+
+#[tauri::command(async)]
+pub fn novel_get_meta() -> Result<NovelMeta, String> {
+    let novel = OPENED_NOVEL.lock().unwrap();
+    let nov = novel.as_ref().ok_or("还没有打开该小说")?;
+    Ok(NovelMeta {
+        progress: get_nov_progress(&nov.path)?,
+        num_chapters: nov.chapters.len(),
+        cata: nov
+            .chapters
+            .iter()
+            .enumerate()
+            .map(|(idx, c)| CataItem {
+                title: c.title.clone(),
+                idx,
+            })
+            .collect(),
+        bookmarks: get_nov_bookmarks(&nov.path),
+        chapter_line_counts: nov.chapters.iter().map(|c| c.lines.len()).collect(),
+    })
+}
+
 #[tauri::command(async)]
 pub fn novel_get_num_chapters() -> Result<usize, String> {
     let novel = OPENED_NOVEL.lock().unwrap();
