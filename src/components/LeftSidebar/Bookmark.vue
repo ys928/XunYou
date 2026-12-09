@@ -18,7 +18,7 @@ function on_document_click(e: MouseEvent) {
 onMounted(() => {
     div_bookmarks.value.oncontextmenu = (e: MouseEvent) => {
         let index = -1;
-        let all_history_item = div_bookmarks.value.querySelectorAll(".mark_item");
+        const all_history_item = div_bookmarks.value.querySelectorAll(".mark_item");
         for (let i = 0; i < all_history_item.length; i++) {
             if (all_history_item[i].contains(e.target as Node)) {
                 dev_menu.value.style.left = e.pageX + "px";
@@ -80,7 +80,7 @@ async function del_mark() {
                     </el-popover>
                 </template>
                 <div v-else class="panel-empty">
-                    暂无书签<br />在正文右键可添加
+                    暂无书签<br>在正文右键可添加
                 </div>
             </el-scrollbar>
         </div>

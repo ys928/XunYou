@@ -9,9 +9,9 @@ export type NovelInfo = {
 
 export class FS {
     static async read_dir(p: string): Promise<NovelInfo[]> {
-        let files = await readDir(p);
-        let names = [] as Array<NovelInfo>;
-        for (let f of files) {
+        const files = await readDir(p);
+        const names = [] as Array<NovelInfo>;
+        for (const f of files) {
             names.push({
                 name: f.name as string,
                 path: await path.join(p, f.name)

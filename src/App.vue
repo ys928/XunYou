@@ -30,7 +30,7 @@ function on_document_keydown(e: KeyboardEvent) {
 }
 
 onBeforeMount(async () => {
-  let setting = await invoke<app_style>("cfg_app_get_style", {});
+  const setting = await invoke<app_style>("cfg_app_get_style", {});
   style_store.set(setting.font_size, setting.font_weight, setting.font_family, setting.line_height);
 });
 
@@ -48,13 +48,13 @@ onUnmounted(() => {
 
 <template>
   <div class="MainWindow" :style="{ cursor: cursor_store.style }">
-    <Titlebar name="寻幽"></Titlebar>
+    <Titlebar name="寻幽" />
     <div class="MainPanel">
-      <router-view name="LeftSidebar"></router-view>
-      <router-view></router-view>
-      <router-view name="RightSidebar"></router-view>
+      <router-view name="LeftSidebar" />
+      <router-view />
+      <router-view name="RightSidebar" />
     </div>
-    <Statusbar></Statusbar>
+    <Statusbar />
     <EncodingPicker />
   </div>
 </template>

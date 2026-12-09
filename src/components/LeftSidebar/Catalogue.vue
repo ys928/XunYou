@@ -35,7 +35,7 @@ function search_fun(v: string) {
     <div class="Catalogue panel-shell">
         <div class="panel-title">目录</div>
         <div class="panel-search">
-            <el-input v-model="search_input" @input="search_fun" placeholder="搜索章节" clearable size="small"></el-input>
+            <el-input v-model="search_input" @input="search_fun" placeholder="搜索章节" clearable size="small" />
         </div>
         <div class="panel-list">
             <el-scrollbar>

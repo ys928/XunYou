@@ -19,7 +19,7 @@ const progressPercent = computed(() => {
         <div class="left">
             <template v-if="novel_store.isopen">
                 <span class="chip">{{ novel_store.name }}</span>
-                <span class="sep"></span>
+                <span class="sep" />
                 <span class="muted truncate">{{ novel_store.show_chapter.title || '未命名章节' }}</span>
             </template>
             <template v-else>
@@ -32,11 +32,13 @@ const progressPercent = computed(() => {
                 type="button"
                 :title="`当前编码 ${novel_store.encoding} · 显示乱码时可点击更换`"
                 @click="novel_store.show_encoding_picker"
-            >{{ novel_store.encoding }}</button>
+            >
+{{ novel_store.encoding }}
+</button>
             <span class="muted">本章 {{ novel_store.chapter_page }}/{{ novel_store.chapter_page_count }}</span>
             <span class="muted">还剩 {{ novel_store.remaining_pages }} 页</span>
             <div class="progress" :title="`进度 ${progressPercent}%`">
-                <div class="fill" :style="{ width: progressPercent + '%' }"></div>
+                <div class="fill" :style="{ width: progressPercent + '%' }" />
             </div>
             <span class="pct">{{ progressPercent }}%</span>
         </div>

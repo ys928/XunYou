@@ -29,6 +29,9 @@ jobs:
       - name: install frontend dependencies
         run: bun install --frozen-lockfile
 
+      - name: eslint
+        run: bun run lint
+
       - name: rustfmt check
         run: cargo fmt --check
 

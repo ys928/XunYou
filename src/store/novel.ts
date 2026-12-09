@@ -138,7 +138,7 @@ export const useNovelStore = defineStore('novel', () => {
 
     // 打开小说
     async function open(filepath: string, forced_encoding?: string) {
-        let b = await fs.exists(filepath);
+        const b = await fs.exists(filepath);
         if (!b) {
             await dialog.message('小说不存在！', { title: '打开失败', kind: 'warning' });
             return false;
@@ -154,9 +154,9 @@ export const useNovelStore = defineStore('novel', () => {
                     return false;
                 }
                 path.value = filepath;
-                let com_path = filepath.replaceAll('\\', '/');
-                let idx = com_path.lastIndexOf('/');
-                let filename = com_path.substring(idx + 1);
+                const com_path = filepath.replaceAll('\\', '/');
+                const idx = com_path.lastIndexOf('/');
+                const filename = com_path.substring(idx + 1);
                 name.value = filename.substring(0, filename.lastIndexOf('.'));
                 encoding.value = ret.encoding || 'UTF-8';
                 const ok = await finish_open();
@@ -206,7 +206,7 @@ export const useNovelStore = defineStore('novel', () => {
     }
 
     async function add_bookmark(mark: Bookmark) {
-        let m = { ...mark };
+        const m = { ...mark };
         bookmark.value.push(m)
         console.log(bookmark.value);
 

@@ -21,9 +21,9 @@ onMounted(async () => {
 <template>
     <div class="CenterView" ref="div_center_panel" v-loading="show_store.show_loading">
         <div class="reader-stage">
-            <View></View>
+            <View />
         </div>
-        <ShowInfo v-show="show_store.show_prompt"></ShowInfo>
+        <ShowInfo v-show="show_store.show_prompt" />
     </div>
 </template>
 

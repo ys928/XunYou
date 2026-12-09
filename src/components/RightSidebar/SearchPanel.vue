@@ -8,7 +8,7 @@ import * as dialog from "@tauri-apps/plugin-dialog"
 import * as fs from "@tauri-apps/plugin-fs"
 
 const novel_store = useNovelStore();
-let show_novel_list = ref([]) as Ref<Array<NovelInfo>>;
+const show_novel_list = ref([]) as Ref<Array<NovelInfo>>;
 const show_loading = ref(false);
 const search_input = ref('');
 let all_novel: Array<NovelInfo> = [];
@@ -16,13 +16,13 @@ let all_novel: Array<NovelInfo> = [];
 async function search_fun(v: string) {
     if (v.length === 0) {
         show_novel_list.value.splice(0);
-        let max = 100 < all_novel.length ? 100 : all_novel.length;
+        const max = 100 < all_novel.length ? 100 : all_novel.length;
         for (let i = 0; i < max; i++) {
             show_novel_list.value.push(all_novel[i]);
         }
     } else {
         show_novel_list.value.splice(0);
-        let search_result = all_novel.filter(e => e.name!.includes(v));
+        const search_result = all_novel.filter(e => e.name!.includes(v));
         for (let i = 0; i < search_result.length; i++) {
             show_novel_list.value.push(search_result[i]);
         }
@@ -30,15 +30,15 @@ async function search_fun(v: string) {
 }
 
 onMounted(async () => {
-    let p = await FS.get_root_path();
-    let ret = await fs.exists(p);
+    const p = await FS.get_root_path();
+    const ret = await fs.exists(p);
     if (ret) {
         all_novel.splice(0);
         show_novel_list.value.splice(0);
         all_novel = await FS.read_dir(p as string);
         all_novel = all_novel.filter(e => e.name!.endsWith(".txt"));
         show_loading.value = false;
-        let max = 100 < all_novel.length ? 100 : all_novel.length;
+        const max = 100 < all_novel.length ? 100 : all_novel.length;
         for (let i = 0; i < max; i++) {
             show_novel_list.value.push(all_novel[i]);
         }
@@ -46,7 +46,7 @@ onMounted(async () => {
 });
 
 async function choose_dir() {
-    let p = await dialog.open({
+    const p = await dialog.open({
         directory: true
     });
     if (p === null) return;
@@ -61,7 +61,7 @@ async function choose_dir() {
     all_novel = all_novel.filter(e => e.name!.endsWith(".txt"));
 
     show_loading.value = false;
-    let max = 100 < all_novel.length ? 100 : all_novel.length;
+    const max = 100 < all_novel.length ? 100 : all_novel.length;
     for (let i = 0; i < max; i++) {
         show_novel_list.value.push(all_novel[i]);
     }
@@ -81,7 +81,7 @@ function display_name(name: string) {
     <div class="SearchPanel panel-shell">
         <div class="panel-title">书库</div>
         <div class="panel-search top_pos">
-            <el-input v-model="search_input" @input="search_fun" placeholder="搜索小说" clearable size="small"></el-input>
+            <el-input v-model="search_input" @input="search_fun" placeholder="搜索小说" clearable size="small" />
             <button class="dir-btn" @click="choose_dir" title="选择目录">
                 <el-icon size="16"><Folder /></el-icon>
             </button>
@@ -99,7 +99,7 @@ function display_name(name: string) {
                     {{ display_name(item.name!) }}
                 </div>
                 <div v-if="!show_loading && show_novel_list.length === 0" class="panel-empty">
-                    还没有可搜索的小说<br />点击文件夹图标选择目录
+                    还没有可搜索的小说<br>点击文件夹图标选择目录
                 </div>
             </el-scrollbar>
         </div>

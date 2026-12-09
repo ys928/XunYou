@@ -14,7 +14,7 @@ const style_mode = ref(false);
 
 onMounted(async () => {
     await nextTick();
-    let theme = await invoke("cfg_get_app_theme");
+    const theme = await invoke("cfg_get_app_theme");
     if (theme == "dark") {
         style_mode.value = true;
     } else {
@@ -88,21 +88,21 @@ function change_theme() {
                 <button class="win-btn min" title="最小化" @click="WinMin">
                     <el-icon size="14">
                         <svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M872 474H152c-4.4 0-8 3.6-8 8v60c0 4.4 3.6 8 8 8h720c4.4 0 8-3.6 8-8v-60c0-4.4-3.6-8-8-8z" fill="currentColor"></path>
+                            <path d="M872 474H152c-4.4 0-8 3.6-8 8v60c0 4.4 3.6 8 8 8h720c4.4 0 8-3.6 8-8v-60c0-4.4-3.6-8-8-8z" fill="currentColor" />
                         </svg>
                     </el-icon>
                 </button>
                 <button class="win-btn max" title="最大化" @click="WinTogMax">
                     <el-icon size="14">
                         <svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M4.5 3A1.5 1.5 0 0 0 3 4.5v7A1.5 1.5 0 0 0 4.5 13h7a1.5 1.5 0 0 0 1.5-1.5v-7A1.5 1.5 0 0 0 11.5 3h-7zm0 1h7a.5.5 0 0 1 .5.5v7a.5.5 0 0 1-.5.5h-7a.5.5 0 0 1-.5-.5v-7a.5.5 0 0 1 .5-.5z" fill="currentColor"></path>
+                            <path d="M4.5 3A1.5 1.5 0 0 0 3 4.5v7A1.5 1.5 0 0 0 4.5 13h7a1.5 1.5 0 0 0 1.5-1.5v-7A1.5 1.5 0 0 0 11.5 3h-7zm0 1h7a.5.5 0 0 1 .5.5v7a.5.5 0 0 1-.5.5h-7a.5.5 0 0 1-.5-.5v-7a.5.5 0 0 1 .5-.5z" fill="currentColor" />
                         </svg>
                     </el-icon>
                 </button>
                 <button class="win-btn close" title="关闭" @click="WinClose">
                     <el-icon size="14">
                         <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M289.94 256l95-95A24 24 0 0 0 351 127l-95 95l-95-95a24 24 0 0 0-34 34l95 95l-95 95a24 24 0 1 0 34 34l95-95l95 95a24 24 0 0 0 34-34z" fill="currentColor"></path>
+                            <path d="M289.94 256l95-95A24 24 0 0 0 351 127l-95 95l-95-95a24 24 0 0 0-34 34l95 95l-95 95a24 24 0 1 0 34 34l95-95l95 95a24 24 0 0 0 34-34z" fill="currentColor" />
                         </svg>
                     </el-icon>
                 </button>

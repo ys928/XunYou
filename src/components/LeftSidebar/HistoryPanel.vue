@@ -30,15 +30,15 @@ function dclick_novel(index: number) {
 }
 
 onMounted(async () => {
-    let record: Array<type_record_novel> = await invoke("cfg_nov_get_records", {});
-    for (let i of record) {
+    const record: Array<type_record_novel> = await invoke("cfg_nov_get_records", {});
+    for (const i of record) {
         records_novel.push(i);
     }
     show_records_novel.push(...records_novel);
 
     ref_div_history_list.value.oncontextmenu = (e: MouseEvent) => {
         let index = -1;
-        let all_history_item = ref_div_history_list.value.querySelectorAll(".panel-item");
+        const all_history_item = ref_div_history_list.value.querySelectorAll(".panel-item");
 
         for (let i = 0; i < all_history_item.length; i++) {
             if (all_history_item[i].contains(e.target as Node)) {
@@ -90,7 +90,7 @@ function search_fun(v: string) {
     <div class="HistoryPanel panel-shell">
         <div class="panel-title">历史记录</div>
         <div class="panel-search">
-            <el-input v-model="search_input" @input="search_fun" placeholder="搜索记录" clearable size="small"></el-input>
+            <el-input v-model="search_input" @input="search_fun" placeholder="搜索记录" clearable size="small" />
         </div>
         <div class="panel-list">
             <el-scrollbar>
@@ -106,7 +106,7 @@ function search_fun(v: string) {
                         {{ item.name }}
                     </div>
                     <div v-if="show_records_novel.length === 0" class="panel-empty">
-                        暂无阅读记录<br />打开一本小说开始寻幽
+                        暂无阅读记录<br>打开一本小说开始寻幽
                     </div>
                 </div>
             </el-scrollbar>

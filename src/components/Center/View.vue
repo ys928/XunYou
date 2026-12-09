@@ -30,7 +30,7 @@ const ref_body = ref() as Ref<HTMLElement>;
 const ref_measure = ref() as Ref<HTMLElement>;
 const ref_flip = ref() as Ref<HTMLElement>;
 
-let dev_menu = ref() as Ref<HTMLElement>;
+const dev_menu = ref() as Ref<HTMLElement>;
 
 const is_show_menu = ref(false);
 const show_edit_remark = ref(false);
@@ -104,7 +104,7 @@ onMounted(async () => {
 	document.addEventListener("keydown", on_keydown);
 
 	event.listen<Array<string>>("tauri://drag-drop", (e) => {
-		let file = (e.payload as any).paths[0];
+		const file = (e.payload as any).paths[0];
 		fun_open_novel(file);
 	}).then(unlisten => {
 		unlisten_drag_drop = unlisten;
@@ -153,7 +153,6 @@ async function on_keydown(e: KeyboardEvent) {
 			}]
 		});
 		if (selected === null) return;
-		//@ts-ignore
 		fun_open_novel(selected);
 		return;
 	}
@@ -192,7 +191,7 @@ async function on_keydown(e: KeyboardEvent) {
 }
 
 async function fun_open_novel(path: string) {
-	let b = await fs.exists(path);
+	const b = await fs.exists(path);
 	if (!b) {
 		await dialog.message('小说不存在！', { title: '打开失败', kind: 'warning' });
 		return;
@@ -504,7 +503,7 @@ function on_turn_click(dir: 'next' | 'prev') {
 async function fun_add_bookmark() {
 	const host = (p_div instanceof HTMLElement) ? p_div.closest('.line') as HTMLElement | null : null;
 	const attr = host?.dataset.line;
-	let cur_p = attr !== undefined ? Number(attr) : -1;
+	const cur_p = attr !== undefined ? Number(attr) : -1;
 	if (cur_p < 0 || Number.isNaN(cur_p)) {
 		is_show_menu.value = false;
 		ElMessage.info("右键到指定的内容才可添加标签");
@@ -520,19 +519,19 @@ async function fun_add_bookmark() {
 }
 
 function getCurrentDateTime() {
-	var currentDate = new Date();
-	var year = currentDate.getFullYear();
-	var month = currentDate.getMonth() + 1;
-	var day = currentDate.getDate();
-	var hours = String(currentDate.getHours()).padStart(2, '0');
-	var minutes = String(currentDate.getMinutes()).padStart(2, '0');
-	var seconds = String(currentDate.getSeconds()).padStart(2, '0');
+	const currentDate = new Date();
+	const year = currentDate.getFullYear();
+	const month = currentDate.getMonth() + 1;
+	const day = currentDate.getDate();
+	const hours = String(currentDate.getHours()).padStart(2, '0');
+	const minutes = String(currentDate.getMinutes()).padStart(2, '0');
+	const seconds = String(currentDate.getSeconds()).padStart(2, '0');
 	return year + '/' + month + '/' + day + ' ' + hours + ':' + minutes + ':' + seconds;
 }
 
 function generateUUID() {
 	return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
-		var r = Math.random() * 16 | 0,
+		const r = Math.random() * 16 | 0,
 			v = c === 'x' ? r : (r & 0x3 | 0x8);
 		return v.toString(16);
 	});
@@ -554,7 +553,7 @@ async function onPositiveClick() {
 <template>
 	<div class="View" @wheel="on_wheel">
 		<div class="book-stage" ref="ref_stage" v-show="novel_store.isopen">
-			<div class="edge-cover"></div>
+			<div class="edge-cover" />
 			<div class="book" ref="ref_book">
 				<div class="sheet under">
 					<div class="sheet-inner">
@@ -567,7 +566,9 @@ async function onPositiveClick() {
 									class="line"
 									:class="{ continued: block.continued }"
 									:data-line="block.lineIndex"
-								>{{ block.text }}</div>
+								>
+{{ block.text }}
+</div>
 							</template>
 						</div>
 						<div class="running-foot">
@@ -598,7 +599,9 @@ async function onPositiveClick() {
 										class="line"
 										:class="{ continued: block.continued }"
 										:data-line="block.lineIndex"
-									>{{ block.text }}</div>
+									>
+{{ block.text }}
+</div>
 								</template>
 							</div>
 							<div class="running-foot">
@@ -607,21 +610,21 @@ async function onPositiveClick() {
 								<span class="rest spacer">{{ frontView.chapterPages }} 页</span>
 							</div>
 						</div>
-						<div class="fold-glint"></div>
+						<div class="fold-glint" />
 					</div>
-					<div class="face back"></div>
+					<div class="face back" />
 				</div>
-				<div class="turn-zone left" @click="on_turn_click('prev')"></div>
-				<div class="turn-zone right" @click="on_turn_click('next')"></div>
+				<div class="turn-zone left" @click="on_turn_click('prev')" />
+				<div class="turn-zone right" @click="on_turn_click('next')" />
 			</div>
-			<div class="edge-cover"></div>
+			<div class="edge-cover" />
 		</div>
 		<div
 			class="pager-measure"
 			ref="ref_measure"
 			:style="style_store.style"
 			aria-hidden="true"
-		></div>
+		/>
 		<div class="ctx-menu" ref="dev_menu" v-show="is_show_menu">
 			<div class="item" @click="fun_add_bookmark">添加书签</div>
 		</div>
@@ -629,7 +632,7 @@ async function onPositiveClick() {
 			<template #header>
 				<div>书签备注</div>
 			</template>
-			<el-input placeholder="填写书签备注（可选）" v-model="bookmark.label"></el-input>
+			<el-input placeholder="填写书签备注（可选）" v-model="bookmark.label" />
 			<template #footer>
 				<div class="dialog-footer">
 					<el-button @click="onNegativeClick">取消</el-button>
