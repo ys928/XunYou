@@ -40,6 +40,7 @@ pub fn run() {
             novel::novel_add_bookmark,
             novel::novel_del_bookmark,
             novel::novel_set_progress,
+            novel::novel_search_txt,
             epub::novel_open_epub,
             epub::novel_epub_chapter,
             epub::novel_epub_get_meta,

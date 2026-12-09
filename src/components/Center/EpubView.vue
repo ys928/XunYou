@@ -69,6 +69,15 @@ watch(
 	},
 );
 
+// 显式位置跳转（搜索命中 / 书签，含同章内跳转）：章节 HTML 不变时也能恢复
+watch(
+	() => novel_store.epub_restore_seq,
+	() => {
+		if (!novel_store.isopen || novel_store.format !== 'epub') return;
+		void nextTick().then(() => restore_pending());
+	},
+);
+
 // 章节内容更新后：优先恢复待恢复 CFI（打开续读/跳转书签），否则回到顶部
 async function restore_pending() {
 	if (!scroller.value || !content.value) return;

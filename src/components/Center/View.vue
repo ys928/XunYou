@@ -198,6 +198,21 @@ watch(
 	},
 );
 
+// EPUB：显式位置跳转（搜索命中 / 书签，含同章内跳转）触发恢复
+watch(
+	() => novel_store.epub_restore_seq,
+	() => {
+		if (novel_store.format !== 'epub' || !novel_store.isopen) return;
+		if (suppressHtmlWatch || turning || flipping.value) {
+			needsRebuild = true;
+			return;
+		}
+		void nextTick().then(() => {
+			void rebuildEpubFresh();
+		});
+	},
+);
+
 function metrics() {
 	const body = ref_body.value;
 	if (!body) return { pageHeight: 0, linesPerPage: 1, contentWidth: 0 };
@@ -329,7 +344,9 @@ function syncPagerStore(view: PageView) {
 }
 
 // EPUB 分页：把当前页换算为 CFI 并持久化；同时写入待恢复位置，
-// 供切回滚动模式时恢复同一逻辑位置
+// 供切回滚动模式时恢复同一逻辑位置。
+// 注意：这里直接赋值 epub_restore，不递增恢复序号——分页内翻页不是
+// 「跳转」，避免触发阅读器的恢复 watch 造成循环重建。
 function recordEpubPosition() {
 	const cfi = epub_page_cfis.value[pageIndex.value] || null;
 	if (!cfi) return;

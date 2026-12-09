@@ -268,6 +268,85 @@ pub fn novel_set_progress(record: Progress) -> Result<(), String> {
     Ok(())
 }
 
+/// 正文搜索单条命中（阶段 A M4）
+#[derive(Debug, Clone, Serialize)]
+pub struct SearchHit {
+    /// 章节索引
+    pub chapter: usize,
+    /// 章内行号（用于跳转定位）
+    pub line: usize,
+    /// 命中行上下文（截断窗口，包含关键词）
+    pub context: String,
+}
+
+/// 单次搜索返回的命中上限，避免大书卡死前端
+const SEARCH_LIMIT: usize = 500;
+
+#[tauri::command(async)]
+pub fn novel_search_txt(query: String) -> Result<Vec<SearchHit>, String> {
+    let query = query.trim().to_string();
+    if query.is_empty() {
+        return Ok(Vec::new());
+    }
+    with_txt_novel(|nov| Ok(search_chapters(&nov.chapters, &query, SEARCH_LIMIT)))
+}
+
+/// 全文搜索：大小写不敏感（按小写比较），按章节顺序返回
+fn search_chapters(chapters: &[Chapter], query: &str, limit: usize) -> Vec<SearchHit> {
+    let q: Vec<char> = query.to_lowercase().chars().collect();
+    if q.is_empty() {
+        return Vec::new();
+    }
+    let mut hits = Vec::new();
+    'outer: for (chapter, ch) in chapters.iter().enumerate() {
+        for (line, l) in ch.lines.iter().enumerate() {
+            let chars: Vec<char> = l.to_lowercase().chars().collect();
+            let Some(pos) = find_char_slice(&chars, &q) else {
+                continue;
+            };
+            hits.push(SearchHit {
+                chapter,
+                line,
+                context: context_window(l, pos, q.len()),
+            });
+            if hits.len() >= limit {
+                break 'outer;
+            }
+        }
+    }
+    hits
+}
+
+/// 在小写化后的行内查找关键词（按字符匹配，返回字符偏移）
+fn find_char_slice(haystack: &[char], needle: &[char]) -> Option<usize> {
+    if needle.is_empty() || haystack.len() < needle.len() {
+        return None;
+    }
+    for i in 0..=(haystack.len() - needle.len()) {
+        if haystack[i..i + needle.len()] == *needle {
+            return Some(i);
+        }
+    }
+    None
+}
+
+/// 以命中点为中心截取展示上下文；截断处用省略号标记
+fn context_window(line: &str, pos_chars: usize, query_len_chars: usize) -> String {
+    const RADIUS: usize = 24;
+    let chars: Vec<char> = line.chars().collect();
+    let start = pos_chars.saturating_sub(RADIUS);
+    let end = (pos_chars + query_len_chars + RADIUS).min(chars.len());
+    let mut out = String::new();
+    if start > 0 {
+        out.push('…');
+    }
+    out.extend(chars[start..end].iter());
+    if end < chars.len() {
+        out.push('…');
+    }
+    out
+}
+
 /// 判断是否为标题
 fn is_title(line: &str) -> bool {
     static RE_TITLE: OnceLock<Vec<Regex>> = OnceLock::new();
@@ -293,4 +372,71 @@ fn is_title(line: &str) -> bool {
         }
     }
     return false;
+}
+
+#[cfg(test)]
+mod search_tests {
+    use super::*;
+
+    fn chap(title: &str, lines: &[&str]) -> Chapter {
+        Chapter {
+            title: title.to_string(),
+            lines: lines.iter().map(|s| Arc::from(*s)).collect(),
+        }
+    }
+
+    #[test]
+    fn search_finds_matches_across_chapters_case_insensitive() {
+        let chapters = vec![
+            chap("第一章", &["这是第一段", "Hello World 你好"]),
+            chap("第二章", &["第二段内容", "say hello again"]),
+        ];
+        let hits = search_chapters(&chapters, "HELLO", 500);
+        assert_eq!(hits.len(), 2);
+        assert_eq!(hits[0].chapter, 0);
+        assert_eq!(hits[0].line, 1);
+        assert_eq!(hits[1].chapter, 1);
+        assert_eq!(hits[1].line, 1);
+    }
+
+    #[test]
+    fn search_respects_limit() {
+        let chapters = vec![chap("章", &["命中命中命中命中", "命中"])]; // 单行多命中只计一次
+        let mut lines = Vec::new();
+        for i in 0..10 {
+            lines.push(chap(&format!("第{i}章"), &["包含关键词的一行"]));
+        }
+        let hits = search_chapters(&lines, "关键词", 3);
+        assert_eq!(hits.len(), 3);
+        let _ = chapters;
+    }
+
+    #[test]
+    fn search_empty_query_returns_empty() {
+        let chapters = vec![chap("章", &["任意内容"])];
+        assert!(search_chapters(&chapters, "", 500).is_empty());
+        assert!(search_chapters(&chapters, "   ", 500).is_empty());
+    }
+
+    #[test]
+    fn context_window_truncates_with_ellipsis() {
+        let long = "一二三四五六七八九十甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥一二三四五六七八九十甲乙丙丁戊己庚辛壬癸";
+        let chars: Vec<char> = long.chars().collect();
+        // 命中在第 25 个字符处：左右都触发截断
+        let ctx = context_window(long, 25, 2);
+        assert!(ctx.starts_with('…'));
+        assert!(ctx.ends_with('…'));
+        assert!(ctx.contains("甲乙丙"));
+        assert!(ctx.chars().count() <= 2 + 2 * 24 + 2);
+        assert_eq!(context_window("短行命中", 2, 1), "短行命中");
+        let _ = chars;
+    }
+
+    #[test]
+    fn find_char_slice_returns_first_char_offset() {
+        let hay: Vec<char> = "abcabc".chars().collect();
+        assert_eq!(find_char_slice(&hay, &['b', 'c']), Some(1));
+        assert_eq!(find_char_slice(&hay, &['x']), None);
+        assert_eq!(find_char_slice(&hay, &[]), None);
+    }
 }
