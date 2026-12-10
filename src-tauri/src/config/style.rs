@@ -39,6 +39,12 @@ pub struct StyleInfo {
     /// 正文对齐（P1-1）：left 左对齐（旧行为）/ justify 两端对齐
     #[serde(default)]
     pub text_align: TextAlign,
+    /// P2-1：纸张为 custom 时的自定义背景色（#RRGGBB）
+    #[serde(default)]
+    pub custom_bg: Option<String>,
+    /// P2-1：纸张为 custom 时的自定义字色（#RRGGBB）
+    #[serde(default)]
+    pub custom_fg: Option<String>,
 }
 
 fn default_reading_width() -> u32 {
@@ -57,19 +63,27 @@ fn default_text_indent() -> u32 {
     20
 }
 
-/// 阅读纸张预设（需求 §4.4 背景色 / 护眼色）
+/// 阅读纸张预设（P2-1 主题系统完善；需求 §4.4 背景色 / 护眼色）
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum PaperKind {
     /// 跟随明暗主题
     #[default]
     Default,
-    /// 护眼黄（羊皮纸）
+    /// 经典白纸
+    Classic,
+    /// 护眼黄（暖色）
     Sepia,
+    /// 羊皮纸
+    Parchment,
     /// 护眼绿
     Green,
+    /// 墨绿（深绿底）
+    DarkGreen,
     /// 夜间纸张：无论主题明暗，阅读区固定深色
     Dark,
+    /// 自定义背景与字色（取 custom_bg / custom_fg）
+    Custom,
 }
 
 /// 正文对齐（P1-1）。left 保持旧版浏览器默认行为
@@ -95,6 +109,8 @@ impl Default for StyleInfo {
             paragraph_spacing: default_paragraph_spacing(),
             text_indent: default_text_indent(),
             text_align: TextAlign::default(),
+            custom_bg: None,
+            custom_fg: None,
         }
     }
 }
@@ -161,5 +177,34 @@ mod tests {
             "paper": "blue"
         }"#;
         assert!(serde_json::from_str::<StyleInfo>(json).is_err());
+    }
+
+    #[test]
+    fn paper_theme_variants_parse() {
+        // P2-1：新增纸张预设可解析（旧配置不受影响）
+        for paper in ["classic", "parchment", "darkgreen"] {
+            let json = format!(
+                r#"{{ "font_size": 16, "font_weight": 400, "line_height": 16, "font_family": "楷体", "paper": "{paper}" }}"#
+            );
+            let style: StyleInfo = serde_json::from_str(&json).expect("parse paper preset");
+            assert_eq!(style.custom_bg, None);
+            assert_eq!(style.custom_fg, None);
+        }
+    }
+
+    #[test]
+    fn custom_paper_roundtrip_keeps_colors() {
+        // P2-1：自定义背景与字色随配置持久化
+        let style = StyleInfo {
+            paper: PaperKind::Custom,
+            custom_bg: Some("#20242b".to_string()),
+            custom_fg: Some("#cdd3de".to_string()),
+            ..StyleInfo::default()
+        };
+        let json = serde_json::to_string(&style).unwrap();
+        let back: StyleInfo = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.paper, PaperKind::Custom);
+        assert_eq!(back.custom_bg.as_deref(), Some("#20242b"));
+        assert_eq!(back.custom_fg.as_deref(), Some("#cdd3de"));
     }
 }

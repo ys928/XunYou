@@ -2,7 +2,7 @@
 import { onBeforeMount, ref, watch } from 'vue';
 import { useStyleStore, PAPER_OPTIONS, PaperKind, TextAlign } from '../../store/style';
 import { useLayoutStore } from '../../store/layout';
-import { useNovelStore } from '../../store/novel';import { ElInputNumber, ElSelect, ElOption, ElSlider, ElSwitch, ElIcon } from 'element-plus';
+import { useNovelStore } from '../../store/novel';import { ElInputNumber, ElSelect, ElOption, ElSlider, ElSwitch, ElIcon, ElColorPicker } from 'element-plus';
 import { Close } from '@element-plus/icons-vue';
 
 const style_store = useStyleStore();
@@ -29,6 +29,9 @@ const reading_mode = ref<'paged' | 'scroll'>('paged');
 const reading_width = ref(780);
 const page_margin = ref(40);
 const paper = ref<PaperKind>('default');
+// P2-1：纸张为 custom 时的自定义背景 / 字色
+const custom_bg = ref('#20242b');
+const custom_fg = ref('#cdd3de');
 // P1-1：段距 / 首行缩进 / 对齐（0.1em 为单位的展示换算在模板层做）
 const paragraph_spacing = ref(7);
 const text_indent = ref(20);
@@ -79,6 +82,12 @@ watch(page_margin, () => {
 watch(paper, () => {
 	style_store.set_paper(paper.value);
 });
+watch(custom_bg, () => {
+	style_store.set_custom_colors(custom_bg.value, null);
+});
+watch(custom_fg, () => {
+	style_store.set_custom_colors(null, custom_fg.value);
+});
 watch(paragraph_spacing, () => {
 	style_store.set_paragraph_spacing(paragraph_spacing.value);
 });
@@ -98,6 +107,8 @@ onBeforeMount(() => {
 	reading_width.value = style_store.reading_width;
 	page_margin.value = style_store.page_margin;
 	paper.value = style_store.paper;
+	custom_bg.value = style_store.custom_bg;
+	custom_fg.value = style_store.custom_fg;
 	paragraph_spacing.value = style_store.paragraph_spacing;
 	text_indent.value = style_store.text_indent;
 	text_align.value = style_store.text_align;
@@ -143,10 +154,22 @@ function close() {
 				</el-select>
 			</div>
 			<div class="set_card">
-				<div class="label">纸张背景</div>
+				<div class="label">纸张主题</div>
 				<el-select v-model="paper" placeholder="选择纸张" size="small">
 					<el-option v-for="item in PAPER_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
 				</el-select>
+			</div>
+			<!-- P2-1：自定义纸张配色（背景 + 字色） -->
+			<div class="set_card" v-if="paper === 'custom'">
+				<div class="label auto-row">
+					<span>自定义背景</span>
+					<el-color-picker v-model="custom_bg" size="small" />
+				</div>
+				<div class="label auto-row">
+					<span>自定义字色</span>
+					<el-color-picker v-model="custom_fg" size="small" />
+				</div>
+				<div class="hint">字色留空时按背景亮度自动取深 / 浅色</div>
 			</div>
 			<div class="set_card">
 				<div class="label">阅读区宽度（{{ reading_width }}px）</div>

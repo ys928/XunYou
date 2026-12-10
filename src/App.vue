@@ -20,10 +20,12 @@ type app_style = {
   reading_mode: 'paged' | 'scroll',
   reading_width?: number,
   page_margin?: number,
-  paper?: 'default' | 'sepia' | 'green' | 'dark',
+  paper?: 'default' | 'classic' | 'sepia' | 'parchment' | 'green' | 'darkgreen' | 'dark' | 'custom',
   paragraph_spacing?: number,
   text_indent?: number,
   text_align?: 'left' | 'justify',
+  custom_bg?: string | null,
+  custom_fg?: string | null,
 }
 
 const style_store = useStyleStore();
@@ -133,7 +135,9 @@ onBeforeMount(async () => {
     setting.paper ?? 'default',
     setting.paragraph_spacing ?? 7,
     setting.text_indent ?? 20,
-    setting.text_align ?? 'left'
+    setting.text_align ?? 'left',
+    setting.custom_bg ?? null,
+    setting.custom_fg ?? null
   );
 });
 
