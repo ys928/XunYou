@@ -117,7 +117,13 @@ function search_fun() {
 			</button>
 		</div>
 		<div class="panel-search">
-			<el-input v-model="search_input" @input="search_fun" placeholder="搜索章节" clearable size="small" />
+			<el-input
+				v-model="search_input"
+				class="panel-search-input"
+				placeholder="搜索章节"
+				clearable
+				@input="search_fun"
+			/>
 		</div>
 		<div class="panel-list cata-list" ref="viewport" @scroll="on_viewport_scroll">
 			<!-- 虚拟模式：占位总高 + 绝对定位窗口切片 -->

@@ -7,7 +7,7 @@ import { useCursorStore } from "../store/cursor";
 import { useLayoutStore } from "../store/layout";
 import { Novel, LibraryRecord } from "../api/novel";
 import { Sunny, Moon, Reading, Setting } from "@element-plus/icons-vue"
-import { ElMessage, ElSwitch, ElIcon, ElPopover } from 'element-plus'
+import { ElMessage, ElIcon, ElPopover } from 'element-plus'
 
 const appWindow = getCurrentWebviewWindow()
 const novel_store = useNovelStore();
@@ -99,11 +99,12 @@ function loadTheme() {
     document.head.appendChild(link);
 }
 
-function change_theme() {
-    if (style_mode.value == false) {
-        ElMessage.success("白日模式");
+function toggle_theme() {
+    style_mode.value = !style_mode.value;
+    if (style_mode.value) {
+        ElMessage.success('黑夜模式');
     } else {
-        ElMessage.success("黑夜模式");
+        ElMessage.success('白日模式');
     }
     loadTheme();
 }
@@ -171,13 +172,13 @@ function change_theme() {
             >
                 <el-icon size="16"><Setting /></el-icon>
             </button>
-            <el-switch
-                v-model="style_mode"
-                @change="change_theme"
-                :active-action-icon="Moon"
-                :inactive-action-icon="Sunny"
-                class="theme-switch"
-            />
+            <button
+                class="opt-icon-btn"
+                :title="style_mode ? '切换为浅色模式' : '切换为深色模式'"
+                @click="toggle_theme"
+            >
+                <el-icon size="16"><Moon v-if="style_mode" /><Sunny v-else /></el-icon>
+            </button>
             <div class="mmc">
                 <button class="win-btn min" title="最小化" @click="WinMin">
                     <el-icon size="14">
@@ -330,14 +331,6 @@ function change_theme() {
                 background: var(--hover-color);
                 color: var(--text-color);
             }
-        }
-
-        .theme-switch {
-            height: 22px;
-        }
-
-        :deep(.el-switch__core) {
-            border: 1px solid var(--border-color);
         }
 
         .mmc {

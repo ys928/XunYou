@@ -363,7 +363,7 @@ function open_tag_from_menu() {
     <div class="HistoryPanel panel-shell">
         <div class="panel-title">{{ panel_title }}</div>
         <div class="panel-search">
-            <el-input v-model="search_input" placeholder="搜索书名" clearable size="small" />
+            <el-input v-model="search_input" class="panel-search-input" placeholder="搜索书名" clearable />
         </div>
         <div class="panel-import">
             <button class="import-btn" :disabled="importing" title="多选 TXT / EPUB 一次加入书库" @click="import_books">

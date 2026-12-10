@@ -88,12 +88,12 @@ function context_parts(hit: ContentHit): Array<{ text: string; hit: boolean }> {
 			<el-input
 				ref="input_el"
 				v-model="query"
+				class="panel-search-input panel-search-field"
 				placeholder="Ctrl+F 搜索正文"
 				clearable
-				size="small"
 				@keydown.enter="run_search"
 			/>
-			<el-button class="go-btn" size="small" :loading="show_loading" @click="run_search">
+			<el-button class="go-btn" :loading="show_loading" @click="run_search">
 				<el-icon><Search /></el-icon>
 			</el-button>
 		</div>
@@ -128,11 +128,21 @@ function context_parts(hit: ContentHit): Array<{ text: string; hit: boolean }> {
 .FindPanel {
 	.panel-search {
 		display: flex;
-		align-items: center;
-		gap: 6px;
+		align-items: stretch;
+		gap: 8px;
+
+		.panel-search-field {
+			flex: 1;
+			min-width: 0;
+		}
 
 		.go-btn {
-			padding: 0 10px;
+			flex-shrink: 0;
+			min-width: 38px;
+			height: auto;
+			min-height: 36px;
+			padding: 0 12px;
+			margin: 0;
 		}
 	}
 

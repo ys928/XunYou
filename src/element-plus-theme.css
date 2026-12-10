@@ -56,8 +56,8 @@ html.light {
     --el-mask-color: rgba(0, 0, 0, 0.42);
     --el-overlay-color-lighter: rgba(0, 0, 0, 0.38);
 
-    --el-switch-on-color: var(--accent-strong);
-    --el-switch-off-color: var(--border-color);
+    --el-switch-on-color: color-mix(in srgb, var(--accent-strong) 78%, var(--active-color));
+    --el-switch-off-color: color-mix(in srgb, var(--border-color) 55%, var(--active-color));
 }
 
 html.dark {
@@ -105,8 +105,8 @@ html.dark {
     --el-mask-color: rgba(0, 0, 0, 0.55);
     --el-overlay-color-lighter: rgba(0, 0, 0, 0.48);
 
-    --el-switch-on-color: var(--accent-strong);
-    --el-switch-off-color: var(--border-color);
+    --el-switch-on-color: color-mix(in srgb, var(--accent) 62%, var(--mih-color));
+    --el-switch-off-color: var(--mih-color);
 }
 
 /* 与 panel-shell / 抽屉一致的控件外观 */
@@ -152,8 +152,76 @@ html.dark .el-button--primary {
     box-shadow: 0 0 0 1px var(--el-border-color-hover) inset;
 }
 
-.el-input__wrapper.is-focus {
-    box-shadow: 0 0 0 1px var(--el-color-primary) inset;
+.el-input__wrapper.is-focus,
+.el-select__wrapper.is-focused,
+.el-input-number.is-focused .el-input__wrapper {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 48%, var(--border-color)) inset;
+}
+
+.el-input__wrapper,
+.el-select__wrapper {
+    background-color: var(--surface);
+}
+
+.el-input__inner {
+    color: var(--text-color);
+}
+
+.el-select__wrapper {
+    box-shadow: 0 0 0 1px var(--el-border-color) inset;
+    transition: box-shadow 0.18s var(--ease);
+}
+
+.el-select__wrapper:hover {
+    box-shadow: 0 0 0 1px var(--el-border-color-hover) inset;
+}
+
+.el-input-number .el-input-number__decrease,
+.el-input-number .el-input-number__increase {
+    background-color: var(--surface);
+    border-color: var(--border-color);
+    color: var(--text-color1);
+    transition:
+        background-color 0.18s var(--ease),
+        color 0.18s var(--ease);
+}
+
+.el-input-number .el-input-number__decrease:hover,
+.el-input-number .el-input-number__increase:hover {
+    background-color: var(--hover-color);
+    color: var(--text-color);
+}
+
+.el-switch__core {
+    border: 1px solid var(--border-color);
+    background-color: var(--el-switch-off-color);
+}
+
+.el-switch.is-checked .el-switch__core {
+    background-color: var(--el-switch-on-color);
+    border-color: color-mix(in srgb, var(--el-switch-on-color) 75%, var(--border-color));
+}
+
+.el-switch__core .el-switch__action {
+    background-color: var(--base-bgc);
+    border: 1px solid color-mix(in srgb, var(--border-color) 55%, var(--text-color1));
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+html.dark .el-switch__core .el-switch__action {
+    background-color: color-mix(in srgb, var(--text-color2) 82%, var(--surface-raised));
+    border-color: color-mix(in srgb, var(--text-color1) 42%, var(--border-color));
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+/* 开启时圆钮略压暗，避免在亮色轨道上过于刺眼 */
+.el-switch.is-checked .el-switch__core .el-switch__action {
+    background-color: color-mix(in srgb, var(--base-bgc) 88%, var(--text-color1));
+}
+
+html.dark .el-switch.is-checked .el-switch__core .el-switch__action {
+    background-color: color-mix(in srgb, var(--text-color) 92%, var(--surface-raised));
+    border-color: color-mix(in srgb, var(--text-color1) 35%, var(--border-color));
 }
 
 .el-dialog {
@@ -191,14 +259,43 @@ html.dark .el-button--primary {
     font-weight: 500;
 }
 
+.el-select-dropdown__item.hover,
+.el-select-dropdown__item:hover {
+    background-color: var(--hover-color);
+}
+
+.el-select-dropdown__item.is-selected.hover,
+.el-select-dropdown__item.is-selected:hover {
+    background-color: color-mix(in srgb, var(--accent-soft) 55%, var(--hover-color));
+}
+
 .el-slider__runway {
     background-color: var(--track-color);
 }
 
 .el-slider__bar {
-    background-color: var(--accent-strong);
+    background-color: color-mix(in srgb, var(--accent) 72%, var(--active-color));
 }
 
 .el-slider__button {
-    border-color: var(--accent-strong);
+    width: 14px;
+    height: 14px;
+    background-color: var(--surface-raised);
+    border: 2px solid color-mix(in srgb, var(--accent) 60%, var(--border-color));
+    box-shadow: none;
+    transition: border-color 0.18s var(--ease);
+}
+
+html.dark .el-slider__button {
+    background-color: color-mix(in srgb, var(--thumb-color) 30%, var(--surface-raised));
+}
+
+.el-slider__button:hover,
+.el-slider__button.hover,
+.el-slider__button.dragging {
+    border-color: color-mix(in srgb, var(--accent-strong) 70%, var(--border-color));
+}
+
+.el-slider__stop {
+    background-color: var(--border-color);
 }

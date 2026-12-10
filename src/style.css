@@ -152,6 +152,28 @@ body {
     padding: 0 12px 12px;
 }
 
+/* 左侧二级面板搜索框：与阅读设置抽屉输入框同尺度 */
+.panel-search-input.el-input {
+    width: 100%;
+}
+
+.panel-search-input .el-input__wrapper {
+    min-height: 36px;
+    padding: 2px 12px;
+    border-radius: var(--radius-sm);
+}
+
+.panel-search-input .el-input__inner {
+    font-size: 13px;
+    height: auto;
+    line-height: 1.4;
+}
+
+.panel-search-input .el-input__prefix,
+.panel-search-input .el-input__suffix {
+    font-size: 14px;
+}
+
 .panel-list {
     flex: 1;
     min-height: 0;

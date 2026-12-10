@@ -212,7 +212,7 @@ function close() {
 			<div class="set_card" v-if="novel_store.isopen">
 				<div class="label auto-row">
 					<span>本书独立排版</span>
-					<el-switch v-model="book_mode" size="small" />
+					<el-switch v-model="book_mode" class="setting-switch" />
 				</div>
 				<div class="hint">
 					{{ book_mode ? '当前编辑仅对本书生效，全局默认不变' : '当前编辑写入全局默认排版' }}
@@ -221,32 +221,32 @@ function close() {
 			</div>
 			<div class="set_card">
 				<div class="label">字体大小</div>
-				<el-input-number v-model="font_size" :min="10" :max="25" size="small" />
+				<el-input-number v-model="font_size" :min="10" :max="25" class="setting-input-number" controls-position="right" />
 			</div>
 			<div class="set_card">
 				<div class="label">字体粗细</div>
-				<el-input-number v-model="font_weight" :min="100" :max="900" :step="100" step-strictly size="small" />
+				<el-input-number v-model="font_weight" :min="100" :max="900" :step="100" step-strictly class="setting-input-number" controls-position="right" />
 			</div>
 			<div class="set_card">
 				<div class="label">行高</div>
-				<el-input-number v-model="line_height" :min="10" :max="25" :step="1" step-strictly size="small" />
+				<el-input-number v-model="line_height" :min="10" :max="25" :step="1" step-strictly class="setting-input-number" controls-position="right" />
 			</div>
 			<div class="set_card">
 				<div class="label">阅读模式</div>
-				<el-select v-model="reading_mode" placeholder="选择阅读模式" size="small">
+				<el-select v-model="reading_mode" placeholder="选择阅读模式" class="setting-select">
 					<el-option label="分页（3D 翻页）" value="paged" />
 					<el-option label="滚动" value="scroll" />
 				</el-select>
 			</div>
 			<div class="set_card">
 				<div class="label">正文字体</div>
-				<el-select v-model="font_family" placeholder="选择字体" size="small">
+				<el-select v-model="font_family" placeholder="选择字体" class="setting-select">
 					<el-option v-for="item in fonts" :key="item.value" :label="item.label" :value="item.value" />
 				</el-select>
 			</div>
 			<div class="set_card">
 				<div class="label">纸张主题</div>
-				<el-select v-model="paper" placeholder="选择纸张" size="small">
+				<el-select v-model="paper" placeholder="选择纸张" class="setting-select">
 					<el-option v-for="item in PAPER_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
 				</el-select>
 			</div>
@@ -264,23 +264,23 @@ function close() {
 			</div>
 			<div class="set_card">
 				<div class="label">阅读区宽度（{{ reading_width }}px）</div>
-				<el-slider v-model="reading_width" :min="520" :max="1200" :step="20" />
+				<el-slider v-model="reading_width" class="setting-slider" :min="520" :max="1200" :step="20" />
 			</div>
 			<div class="set_card">
 				<div class="label">页边距（{{ page_margin }}px）</div>
-				<el-slider v-model="page_margin" :min="8" :max="96" :step="4" />
+				<el-slider v-model="page_margin" class="setting-slider" :min="8" :max="96" :step="4" />
 			</div>
 			<div class="set_card">
 				<div class="label">段距（{{ (paragraph_spacing / 10).toFixed(1) }}em）</div>
-				<el-slider v-model="paragraph_spacing" :min="0" :max="20" :step="1" />
+				<el-slider v-model="paragraph_spacing" class="setting-slider" :min="0" :max="20" :step="1" />
 			</div>
 			<div class="set_card">
 				<div class="label">首行缩进（{{ (text_indent / 10).toFixed(1) }}em）</div>
-				<el-slider v-model="text_indent" :min="0" :max="40" :step="5" />
+				<el-slider v-model="text_indent" class="setting-slider" :min="0" :max="40" :step="5" />
 			</div>
 			<div class="set_card">
 				<div class="label">正文对齐</div>
-				<el-select v-model="text_align" placeholder="选择对齐方式" size="small">
+				<el-select v-model="text_align" placeholder="选择对齐方式" class="setting-select">
 					<el-option v-for="item in align_options" :key="item.value" :label="item.label" :value="item.value" />
 				</el-select>
 			</div>
@@ -288,10 +288,10 @@ function close() {
 			<div class="set_card">
 				<div class="label auto-row">
 					<span>自动阅读</span>
-					<el-switch v-model="auto_read" size="small" :disabled="!novel_store.isopen" title="打开书后可用" />
+					<el-switch v-model="auto_read" class="setting-switch" :disabled="!novel_store.isopen" title="打开书后可用" />
 				</div>
 				<template v-if="auto_read">
-					<el-slider v-model="auto_read_speed" :min="0.5" :max="15" :step="0.5" />
+					<el-slider v-model="auto_read_speed" class="setting-slider" :min="0.5" :max="15" :step="0.5" />
 					<div class="hint">每步 {{ auto_read_speed }} 秒：滚动模式匀速下滚，分页模式定时翻页</div>
 				</template>
 				<div v-else class="hint">打开书籍后可开启，滚动 / 分页模式分别自动滚动或翻页</div>
@@ -300,17 +300,17 @@ function close() {
 			<div class="set_card">
 				<div class="label auto-row">
 					<span>翻页热区（左右边缘点击翻页）</span>
-					<el-switch v-model="turn_zone_enabled" size="small" />
+					<el-switch v-model="turn_zone_enabled" class="setting-switch" />
 				</div>
 				<template v-if="turn_zone_enabled">
-					<el-slider v-model="turn_zone_width" :min="24" :max="160" :step="8" />
+					<el-slider v-model="turn_zone_width" class="setting-slider" :min="24" :max="160" :step="8" />
 					<div class="hint">热区宽度 {{ turn_zone_width }}px；存在选中文本时热区不翻页</div>
 				</template>
 			</div>
 			<div class="set_card">
 				<div class="label auto-row">
 					<span>自动隐藏界面（悬停唤出）</span>
-					<el-switch v-model="chrome_autohide" size="small" />
+					<el-switch v-model="chrome_autohide" class="setting-switch" />
 				</div>
 				<div class="hint">打开书后自动隐藏顶栏 / 导航 / 底栏，鼠标移到顶部或底部边缘唤出</div>
 			</div>
@@ -409,9 +409,54 @@ function close() {
 			line-height: 1.5;
 		}
 
-		:deep(.el-input-number),
-		:deep(.el-select) {
+		:deep(.setting-input-number) {
 			width: 100%;
+
+			.el-input__wrapper {
+				min-height: 36px;
+				padding: 2px 40px 2px 12px;
+			}
+
+			.el-input__inner {
+				font-size: 13px;
+				text-align: left;
+			}
+
+			.el-input-number__decrease,
+			.el-input-number__increase {
+				width: 34px;
+			}
+		}
+
+		:deep(.setting-select) {
+			width: 100%;
+
+			.el-select__wrapper {
+				min-height: 36px;
+				padding: 4px 12px;
+				font-size: 13px;
+			}
+		}
+
+		:deep(.setting-switch) {
+			flex-shrink: 0;
+			height: 22px;
+
+			.el-switch__core {
+				min-width: 40px;
+				height: 22px;
+			}
+
+			.el-switch__action {
+				width: 18px;
+				height: 18px;
+			}
+		}
+
+		:deep(.setting-slider) {
+			--el-slider-height: 5px;
+			--el-slider-button-size: 14px;
+			padding: 8px 4px 2px;
 		}
 	}
 
