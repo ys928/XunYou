@@ -280,6 +280,41 @@ pub fn cfg_nov_del_record(book_id: &str) {
     });
 }
 
+/// P2-5：批量移出书库。`delete_files` 为 true 时同时删除本地文件（仅磁盘上存在的书籍文件）。
+/// 返回移出的记录数；删除文件失败不影响移出（失败路径在 Err 中汇总提示）。
+#[tauri::command(async)]
+pub fn cfg_nov_remove_records(book_ids: Vec<String>, delete_files: bool) -> Result<usize, String> {
+    // 先取出要处理的记录（路径 + 是否存在），再在锁外删文件，最后在锁内移记录
+    let targets: Vec<(String, String)> = {
+        let cfg = get_config();
+        cfg.record
+            .iter()
+            .filter(|r| book_ids.contains(&r.book_id))
+            .map(|r| (r.book_id.clone(), r.path.clone()))
+            .collect()
+    };
+    let mut file_errors: Vec<String> = Vec::new();
+    if delete_files {
+        for (_, path) in &targets {
+            let p = std::path::Path::new(path);
+            if p.exists() {
+                if let Err(e) = std::fs::remove_file(p) {
+                    file_errors.push(format!("{}：{}", path, e));
+                }
+            }
+        }
+    }
+    let ids: Vec<String> = targets.into_iter().map(|(id, _)| id).collect();
+    with_config(|cfg| {
+        cfg.record.retain(|r| !ids.contains(&r.book_id));
+    });
+    if file_errors.is_empty() {
+        Ok(ids.len())
+    } else {
+        Err(format!("已移出 {} 条记录，但部分文件删除失败：{}", ids.len(), file_errors.join("；")))
+    }
+}
+
 /// 记录阅读进度（高频写：只更新内存缓存，防抖落盘）
 /// `pct`：前端计算的阅读进度百分比（0-100），供书库列表展示
 pub fn set_nov_progress(book_id: &str, record: Progress, pct: Option<u32>) -> Result<(), String> {

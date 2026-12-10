@@ -212,6 +212,11 @@ export class Novel {
 		return await invoke<string[]>('cfg_nov_all_tags');
 	}
 
+	/// P2-5：批量移出书库；deleteFiles 为 true 时同时删除本地文件（文案必须明确区分）
+	static async remove_records(bookIds: string[], deleteFiles: boolean): Promise<number> {
+		return await invoke<number>('cfg_nov_remove_records', { bookIds, deleteFiles });
+	}
+
 	/// 重定位：把记录指向新路径，保留进度与书签（M7）
 	static async relocate(bookId: string, newPath: string): Promise<LibraryRecord> {
 		return await invoke<LibraryRecord>('cfg_nov_relocate', { bookId, newPath });

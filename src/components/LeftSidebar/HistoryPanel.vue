@@ -4,7 +4,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, Ref, ref, watch }
 import { useNovelStore } from '../../store/novel';
 import { useLibraryStore } from '../../store/library';
 import { Novel, LibraryRecord } from '../../api/novel';
-import { ElScrollbar, ElInput, ElMessage, ElDialog, ElButton } from 'element-plus';
+import { ElScrollbar, ElInput, ElMessage, ElDialog, ElButton, ElMessageBox } from 'element-plus';
 import * as dialog from '@tauri-apps/plugin-dialog';
 
 const novel_store = useNovelStore();
@@ -144,6 +144,66 @@ async function save_tags() {
     }
 }
 
+// ---- P2-5：批量管理（多选移出书库 / 删除本地文件，两种操作严格区分） ----
+const select_mode = ref(false);
+const selected_ids = ref(new Set<string>());
+
+function toggle_select(item: LibraryRecord) {
+    const s = new Set(selected_ids.value);
+    if (s.has(item.book_id)) s.delete(item.book_id);
+    else s.add(item.book_id);
+    selected_ids.value = s;
+}
+
+function exit_select_mode() {
+    select_mode.value = false;
+    selected_ids.value = new Set();
+}
+
+const selected_count = computed(() => selected_ids.value.size);
+
+// 移出书库：只删库内记录，绝不碰磁盘文件
+async function batch_remove() {
+    const ids = [...selected_ids.value];
+    if (ids.length === 0) return;
+    const ret = await ElMessageBox.confirm(
+        `将选中的 ${ids.length} 本书移出书库。书籍文件仍保留在磁盘上，进度与书签随之删除。`,
+        '移出书库',
+        { confirmButtonText: '仅移出记录', cancelButtonText: '取消', type: 'warning' },
+    ).catch(() => null);
+    if (!ret) return;
+    try {
+        const n = await Novel.remove_records(ids, false);
+        await refresh_records();
+        ElMessage.success(`已移出 ${n} 条记录（文件未删除）`);
+        exit_select_mode();
+    } catch (e) {
+        await dialog.message(String(e), { title: '移出失败', kind: 'error' });
+    }
+}
+
+// 删除文件：移出记录并删除磁盘文件（危险操作，二次确认文案明确）
+async function batch_delete_files() {
+    const ids = [...selected_ids.value];
+    if (ids.length === 0) return;
+    const ret = await ElMessageBox.confirm(
+        `将选中的 ${ids.length} 本书移出书库，并从磁盘永久删除书籍文件（含其阅读进度与书签）。该操作不可恢复，确认继续？`,
+        '删除本地文件',
+        { confirmButtonText: '移出并删除文件', cancelButtonText: '取消', type: 'error' },
+    ).catch(() => null);
+    if (!ret) return;
+    try {
+        const n = await Novel.remove_records(ids, true);
+        await refresh_records();
+        ElMessage.success(`已移出 ${n} 条记录并删除本地文件`);
+        exit_select_mode();
+    } catch (e) {
+        await dialog.message(String(e), { title: '删除完成（含失败项）', kind: 'warning' });
+        await refresh_records();
+        exit_select_mode();
+    }
+}
+
 function on_document_click(e: MouseEvent) {
     if (dev_menu.value !== undefined && dev_menu.value !== null && !dev_menu.value.contains(e.target)) {
         is_show_menu.value = false;
@@ -151,12 +211,20 @@ function on_document_click(e: MouseEvent) {
 }
 
 function dclick_novel(item: LibraryRecord) {
+    // 多选模式下双击不打开书
+    if (select_mode.value) return;
     // 文件丢失：双击进入重定位流程（保留进度与书签）
     if (item.path_missing) {
         void relocate(item);
         return;
     }
     novel_store.open(item.path);
+}
+
+// P2-5：多选模式下单击 = 选中/取消；普通模式单击无动作（双击打开）
+function on_item_click(item: LibraryRecord) {
+    if (!select_mode.value) return;
+    toggle_select(item);
 }
 
 // M7 重定位：为丢失文件的记录重新指定路径，进度与书签按 book_id 保留
@@ -317,6 +385,10 @@ function open_tag_from_menu() {
                     <el-icon size="13"><svg viewBox="0 0 1024 1024"><path d="M448 128v320H128V128h320zm448 0v320H576V128h320zM448 576v320H128V576h320zm448 0v320H576V576h320z" fill="currentColor"/></svg></el-icon>
                 </button>
             </div>
+            <!-- P2-5：多选模式开关 -->
+            <button class="vt-btn multi-btn" :class="{ active: select_mode }" title="多选管理" @click="select_mode ? exit_select_mode() : (select_mode = true)">
+                <el-icon size="13"><svg viewBox="0 0 1024 1024"><path d="M406 658l272-272 60 60-332 333-176-176 60-60 116 115zm118-530a384 384 0 1 1 0 768 384 384 0 0 1 0-768zm0 64a320 320 0 1 0 0 640 320 320 0 0 0 0-640z" fill="currentColor"/></svg></el-icon>
+            </button>
         </div>
         <!-- P2-4：标签筛选 chips（书架） -->
         <div v-if="variant === 'shelf' && all_tags.length > 0" class="tag-filter">
@@ -337,12 +409,14 @@ function open_tag_from_menu() {
                         v-for="item in visible_records"
                         :key="item.book_id"
                         class="grid-item"
-                        :class="{ 'is-active': novel_store.path === item.path }"
+                        :class="{ 'is-active': novel_store.path === item.path, 'is-selected': select_mode && selected_ids.has(item.book_id) }"
                         data-record="1"
                         :data-book-id="item.book_id"
                         :title="item.name + (item.author ? ' · ' + item.author : '')"
+                        @click="on_item_click(item)"
                         @dblclick="dclick_novel(item)"
                     >
+                        <span v-if="select_mode" class="sel-dot" :class="{ on: selected_ids.has(item.book_id) }" />
                         <div class="cover">
                             <img v-if="covers[item.book_id]" :src="covers[item.book_id]" alt="" draggable="false" />
                             <div v-else class="cover-fallback" :style="cover_style(item)">
@@ -369,13 +443,15 @@ function open_tag_from_menu() {
                         v-for="item in visible_records"
                         :key="item.book_id"
                         class="panel-item"
-                        :class="{ 'is-active': novel_store.path === item.path }"
+                        :class="{ 'is-active': novel_store.path === item.path, 'is-selected': select_mode && selected_ids.has(item.book_id) }"
                         data-record="1"
                         :data-book-id="item.book_id"
                         :title="item.name"
+                        @click="on_item_click(item)"
                         @dblclick="dclick_novel(item)"
                     >
                         <div class="item-line">
+                            <span v-if="select_mode" class="sel-dot" :class="{ on: selected_ids.has(item.book_id) }" />
                             <span class="fmt-badge" :class="item.format">{{ item.format === 'epub' ? 'EPUB' : 'TXT' }}</span>
                             <span class="item-name">{{ item.name }}</span>
                             <span v-if="item.path_missing" class="missing-badge">文件丢失</span>
@@ -396,6 +472,15 @@ function open_tag_from_menu() {
                     </div>
                 </div>
             </el-scrollbar>
+        </div>
+        <!-- P2-5：批量操作栏（明确区分「移出书库」与「删除文件」） -->
+        <div v-if="variant === 'shelf' && select_mode" class="batch-bar">
+            <template v-if="selected_count > 0">
+                <button class="batch-btn safe" @click="batch_remove">移出书库（{{ selected_count }}）</button>
+                <button class="batch-btn danger" @click="batch_delete_files">删除本地文件</button>
+            </template>
+            <span v-else class="batch-hint">单击条目勾选，再选择操作</span>
+            <button class="batch-btn ghost" @click="exit_select_mode">取消</button>
         </div>
         <div class="ctx-menu" ref="dev_menu" v-show="is_show_menu">
             <div class="item" @click="relocate_record">重新定位</div>
@@ -572,6 +657,97 @@ function open_tag_from_menu() {
         align-items: center;
     }
 
+    // P2-5：多选标记与批量操作栏
+    .sel-dot {
+        flex-shrink: 0;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        border: 1px solid var(--border-color);
+        background: var(--surface);
+        display: inline-block;
+
+        &.on {
+            background: var(--accent);
+            border-color: var(--accent);
+            box-shadow: inset 0 0 0 3px var(--surface-raised);
+        }
+    }
+
+    .grid-item.is-selected,
+    .panel-item.is-selected {
+        outline: 1px solid var(--accent);
+        outline-offset: -1px;
+    }
+
+    .grid-item .sel-dot {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        z-index: 2;
+    }
+
+    .grid-item .cover {
+        position: relative;
+    }
+
+    .batch-bar {
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px 10px;
+        border-top: 1px solid var(--border-color);
+
+        .batch-hint {
+            flex: 1;
+            font-size: 11px;
+            color: var(--text-color1);
+        }
+
+        .batch-btn {
+            padding: 4px 10px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-color);
+            background: var(--surface-raised);
+            color: var(--text-color1);
+            font-size: 11px;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
+
+            &:hover {
+                color: var(--text-color);
+            }
+
+            &.safe:hover {
+                border-color: color-mix(in srgb, var(--accent) 55%, var(--border-color));
+                color: var(--accent-strong);
+            }
+
+            &.danger {
+                color: var(--error-color);
+
+                &:hover {
+                    background: color-mix(in srgb, var(--error-color) 14%, transparent);
+                }
+            }
+
+            &.ghost {
+                margin-left: auto;
+            }
+        }
+    }
+
+    .multi-btn {
+        flex-shrink: 0;
+
+        &.active {
+            background: var(--active-color);
+            color: var(--accent-strong);
+        }
+    }
+
     .panel-item {
         white-space: normal;
 
@@ -658,6 +834,7 @@ function open_tag_from_menu() {
         padding: 2px 4px 8px;
 
         .grid-item {
+            position: relative;
             cursor: pointer;
             border-radius: var(--radius-md);
             padding: 6px;
