@@ -26,6 +26,7 @@ pub fn run() {
             config::app::cfg_get_novel_folder,
             config::novel::cfg_nov_del_record,
             config::novel::cfg_nov_get_records,
+            config::novel::cfg_nov_add_records,
             config::style::cfg_app_get_style,
             config::style::cfg_app_set_style,
             novel::novel_open_txt,

@@ -58,6 +58,9 @@ pub struct NovelInfo {
     pub author: Option<String>,
     pub bookmarks: Vec<Bookmark>,
     pub record: Progress,
+    /// 阅读进度百分比（0-100，M6 书库展示）；未读过为 None
+    #[serde(default)]
+    pub progress_pct: Option<u32>,
     /// EPUB 阅读位置（CFI）；TXT 继续使用 `record`（需求 §5.2）
     #[serde(default)]
     pub position: Option<crate::book::BookPosition>,
@@ -89,6 +92,12 @@ pub fn cfg_nov_get_records() -> Vec<NovelInfo> {
     cfg.record
 }
 
+/// 批量导入书籍（M6：多选 TXT / EPUB 一次加入书库），返回导入后的完整列表
+#[tauri::command(async)]
+pub fn cfg_nov_add_records(paths: Vec<String>) -> Vec<NovelInfo> {
+    add_nov_records(&paths)
+}
+
 /// 将指定路径的书籍加入书库；按 path 去重。返回 `book_id`。
 pub fn add_nov_record(path: &str, encoding: Option<&str>) -> String {
     let name = Path::new(path)
@@ -118,11 +127,62 @@ pub fn add_nov_record(path: &str, encoding: Option<&str>) -> String {
             author: None,
             bookmarks: Vec::new(),
             record: Progress::default(),
+            progress_pct: None,
             position: None,
             encoding: encoding.map(|s| s.to_string()),
         });
     });
     book_id
+}
+
+/// 支持的书籍文件扩展名（小写，含点）
+fn is_book_file(path: &str) -> bool {
+    let lower = path.to_ascii_lowercase();
+    lower.ends_with(".txt") || lower.ends_with(".epub")
+}
+
+/// 批量导入：多选文件一次加入书库（按 path 去重，忽略不支持的扩展名）。
+/// 返回导入后的完整书库列表，前端直接用它刷新界面。
+pub fn add_nov_records(paths: &[String]) -> Vec<NovelInfo> {
+    with_config(|cfg| {
+        for path in paths {
+            if !is_book_file(path) {
+                continue;
+            }
+            if cfg.record.iter().any(|r| r.path == *path) {
+                continue;
+            }
+            let name = Path::new(path)
+                .file_stem()
+                .map(|s| s.to_string_lossy().to_string())
+                .unwrap_or_else(|| "未命名".to_string());
+            cfg.record.push(NovelInfo {
+                book_id: uuid::Uuid::new_v4().to_string(),
+                path: path.clone(),
+                name,
+                format: infer_format(path),
+                path_missing: false,
+                author: None,
+                bookmarks: Vec::new(),
+                record: Progress::default(),
+                progress_pct: None,
+                position: None,
+                encoding: None,
+            });
+        }
+        cfg.record.clone()
+    })
+}
+
+/// 更新书籍显示名（EPUB 打开时用元数据 title 统一 `name` 字段，搜索口径一致）
+pub fn set_nov_name(book_id: &str, name: &str) {
+    with_config(|cfg| {
+        if let Some(rec) = cfg.record.iter_mut().find(|r| r.book_id == book_id) {
+            if rec.name != name {
+                rec.name = name.to_string();
+            }
+        }
+    });
 }
 
 pub fn get_nov_encoding_by_path(path: &str) -> Option<String> {
@@ -145,11 +205,17 @@ pub fn cfg_nov_del_record(book_id: &str) {
 }
 
 /// 记录阅读进度（高频写：只更新内存缓存，防抖落盘）
-pub fn set_nov_progress(book_id: &str, record: Progress) -> Result<(), String> {
+/// `pct`：前端计算的阅读进度百分比（0-100），供书库列表展示
+pub fn set_nov_progress(book_id: &str, record: Progress, pct: Option<u32>) -> Result<(), String> {
     with_config_deferred(|cfg| {
         let nov = cfg.record.iter_mut().find(|r| r.book_id == book_id);
         match nov {
-            Some(nov) => nov.record = record,
+            Some(nov) => {
+                nov.record = record;
+                if pct.is_some() {
+                    nov.progress_pct = pct;
+                }
+            }
             None => return Err("没有找到该书籍".to_string()),
         }
         Ok(())
@@ -193,14 +259,17 @@ pub fn book_id_for_path(path: &str) -> Option<String> {
     get_novel_record_by_path(path).map(|r| r.book_id)
 }
 
-/// 记录 EPUB 阅读位置（CFI，高频写：防抖落盘）
-pub fn set_nov_epub_progress(book_id: &str, cfi: &str) -> Result<(), String> {
+/// 记录 EPUB 阅读位置（CFI，高频写：防抖落盘）；`pct` 同步书库展示进度
+pub fn set_nov_epub_progress(book_id: &str, cfi: &str, pct: Option<u32>) -> Result<(), String> {
     with_config_deferred(
         |cfg| match cfg.record.iter_mut().find(|r| r.book_id == book_id) {
             Some(nov) => {
                 nov.position = Some(crate::book::BookPosition::Epub(crate::book::EpubPosition {
                     cfi: cfi.to_string(),
                 }));
+                if pct.is_some() {
+                    nov.progress_pct = pct;
+                }
                 Ok(())
             }
             None => Err("没有找到该书籍".to_string()),
@@ -216,4 +285,41 @@ pub fn get_nov_epub_progress(book_id: &str) -> Option<String> {
             crate::book::BookPosition::Epub(e) => Some(e.cfi),
             _ => None,
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn novel_info_missing_progress_pct_defaults_to_none() {
+        // M6 之前的旧记录 JSON：无 progress_pct 字段，反序列化应为 None
+        let json = r#"{
+            "book_id": "id1",
+            "path": "/books/a.txt",
+            "name": "a",
+            "bookmarks": [],
+            "record": { "chapter": 1, "line": 2 }
+        }"#;
+        let info: NovelInfo = serde_json::from_str(json).expect("parse legacy record");
+        assert_eq!(info.progress_pct, None);
+        assert_eq!(info.path_missing, false);
+    }
+
+    #[test]
+    fn novel_info_progress_pct_roundtrip() {
+        let json = r#"{
+            "book_id": "id1",
+            "path": "/books/a.epub",
+            "name": "a",
+            "format": "epub",
+            "bookmarks": [],
+            "record": { "chapter": 0, "line": 0 },
+            "progress_pct": 42
+        }"#;
+        let info: NovelInfo = serde_json::from_str(json).unwrap();
+        assert_eq!(info.progress_pct, Some(42));
+        let back: NovelInfo = serde_json::from_str(&serde_json::to_string(&info).unwrap()).unwrap();
+        assert_eq!(back.progress_pct, Some(42));
+    }
 }

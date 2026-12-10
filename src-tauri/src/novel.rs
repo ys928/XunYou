@@ -259,12 +259,12 @@ pub fn novel_del_bookmark(id: String) -> Result<(), String> {
     Ok(())
 }
 
-/// 保存小说记录
+/// 保存小说记录（`pct`：阅读进度百分比，供书库列表展示）
 #[tauri::command(async)]
-pub fn novel_set_progress(record: Progress) -> Result<(), String> {
+pub fn novel_set_progress(record: Progress, pct: Option<u32>) -> Result<(), String> {
     let novel = OPENED_BOOK.lock().unwrap();
     let nov = novel.as_ref().ok_or("还没有打开该小说")?;
-    set_nov_progress(nov.book_id(), record)?;
+    set_nov_progress(nov.book_id(), record, pct)?;
     Ok(())
 }
 

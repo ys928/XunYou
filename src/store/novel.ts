@@ -393,15 +393,33 @@ export const useNovelStore = defineStore('novel', () => {
 		await save_record();
 	}
 
+	// M6：书库列表展示的阅读进度百分比（0-100）
+	// 分页模式有全书页码估计，滚动模式按章节进度折算
+	function txt_progress_pct(): number | null {
+		if (!isopen.value) return null;
+		if (book_pages.value > 0 && book_page.value > 0) {
+			return Math.min(100, Math.round((book_page.value / book_pages.value) * 100));
+		}
+		const total = Math.max(1, chapter_line_counts.value.length);
+		return Math.min(100, Math.round(((cur_ch_idx.value + 1) / total) * 100));
+	}
+
+	function epub_progress_pct(): number | null {
+		if (!isopen.value || spine_count.value <= 0) return null;
+		const ch = spine_idx_from_cfi(epub_cfi.value) ?? cur_ch_idx.value;
+		return Math.min(100, Math.round(((ch + 1) / spine_count.value) * 100));
+	}
+
 	async function save_record() {
 		if (format.value === 'epub') {
 			if (!epub_cfi.value) return;
-			await Novel.epub_set_progress(epub_cfi.value);
+			await Novel.epub_set_progress(epub_cfi.value, epub_progress_pct());
 			return;
 		}
 		await Novel.save_record({
 			chapter: cur_ch_idx.value,
 			line: cur_line_idx.value,
+			pct: txt_progress_pct(),
 		});
 	}
 

@@ -10,6 +10,7 @@ import { useShowStore } from '../store/show';
 import { useStyleStore } from '../store/style';
 import { useCursorStore } from '../store/cursor';
 import { useNovelStore } from '../store/novel';
+import { Novel } from '../api/novel';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import * as dialog from '@tauri-apps/plugin-dialog';
 import * as fs from '@tauri-apps/plugin-fs';
@@ -43,7 +44,7 @@ async function on_document_keydown(e: KeyboardEvent) {
 	}
 	if (e.ctrlKey && e.key === 'o') {
 		const selected = await dialog.open({
-			multiple: false,
+			multiple: true,
 			filters: [
 				{
 					name: '电子书',
@@ -52,7 +53,14 @@ async function on_document_keydown(e: KeyboardEvent) {
 			],
 		});
 		if (selected === null) return;
-		await fun_open_book(selected);
+		const paths = Array.isArray(selected) ? selected : [selected];
+		if (paths.length === 0) return;
+		// M6：多选一次打开 —— 全部加入书库，打开第一个文件
+		if (paths.length > 1) {
+			await Novel.batch_add(paths);
+			ElMessage.success(`已加入 ${paths.length} 本书籍`);
+		}
+		await fun_open_book(paths[0]);
 		return;
 	}
 
@@ -112,8 +120,17 @@ onMounted(async () => {
 	document.addEventListener('keydown', on_document_keydown);
 	event
 		.listen<Array<string>>('tauri://drag-drop', (e) => {
-			const file = (e.payload as any).paths[0];
-			void fun_open_book(file);
+			const paths = (e.payload as any).paths as Array<string>;
+			if (!paths || paths.length === 0) return;
+			// M6：拖入多个文件 —— 全部加入书库，打开第一个
+			if (paths.length > 1) {
+				void Novel.batch_add(paths).then(() => {
+					ElMessage.success(`已加入 ${paths.length} 本书籍`);
+					void fun_open_book(paths[0]);
+				});
+				return;
+			}
+			void fun_open_book(paths[0]);
 		})
 		.then((unlisten) => {
 			unlisten_drag_drop = unlisten;

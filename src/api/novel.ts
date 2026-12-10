@@ -11,6 +11,8 @@ type Record = {
 	chapter: number;
 	/// 每章内容，按行分割
 	line: number;
+	/// 阅读进度百分比（0-100，M6 书库展示）
+	pct?: number | null;
 };
 
 export type Bookmark = {
@@ -61,6 +63,16 @@ export function encoding_display_name(encoding: string): string {
 }
 
 export type BookFormat = 'txt' | 'epub';
+
+/// 书库记录（后端 NovelInfo 的前端投影，仅含列表展示所需字段）
+export type LibraryRecord = {
+	book_id: string;
+	path: string;
+	name: string;
+	format: BookFormat;
+	path_missing?: boolean;
+	progress_pct?: number | null;
+};
 
 export type NovelMeta = {
 	book_id: string;
@@ -146,11 +158,16 @@ export class Novel {
 		return await invoke<EpubChapter>('novel_epub_chapter', { spineIdx: spine_idx });
 	}
 
-	static async epub_set_progress(cfi: string) {
-		return await invoke('novel_epub_set_progress', { cfi });
+	static async epub_set_progress(cfi: string, pct?: number | null) {
+		return await invoke('novel_epub_set_progress', { cfi, pct: pct ?? null });
 	}
 
 	static async search_txt(query: string): Promise<SearchHit[]> {
 		return await invoke<SearchHit[]>('novel_search_txt', { query });
+	}
+
+	/// 批量导入书籍（M6：多选 TXT / EPUB），返回导入后的完整书库列表
+	static async batch_add(paths: string[]): Promise<LibraryRecord[]> {
+		return await invoke<LibraryRecord[]>('cfg_nov_add_records', { paths });
 	}
 }

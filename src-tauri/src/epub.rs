@@ -20,8 +20,8 @@ use tauri::http::{Request, Response, StatusCode};
 
 use crate::book::{EpubSession, EpubTocItem, OpenedBook};
 use crate::config::novel::{
-    add_nov_record, get_nov_bookmarks, get_nov_epub_progress, set_nov_epub_progress, BookFormat,
-    Bookmark,
+    add_nov_record, get_nov_bookmarks, get_nov_epub_progress, set_nov_epub_progress, set_nov_name,
+    BookFormat, Bookmark,
 };
 
 /// 当前打开的 EPUB 文件句柄（会话抽象之外的重资源，按 `book_id` 校验归属）
@@ -90,6 +90,8 @@ pub fn novel_open_epub(filepath: &str) -> Result<OpenEpubResult, String> {
     let toc = build_toc(&mut doc, spine_count);
 
     let book_id = add_nov_record(filepath, None);
+    // 书名搜索统一走 `name` 字段：EPUB 以包内元数据 title 为准
+    set_nov_name(&book_id, &title);
     let session = EpubSession {
         book_id: book_id.clone(),
         path: filepath.to_string(),
@@ -337,14 +339,14 @@ pub fn novel_epub_get_meta() -> Result<EpubMeta, String> {
     })
 }
 
-/// 保存 EPUB 阅读位置（高频写：防抖落盘）
+/// 保存 EPUB 阅读位置（高频写：防抖落盘）；`pct` 同步书库展示进度
 #[tauri::command(async)]
-pub fn novel_epub_set_progress(cfi: String) -> Result<(), String> {
+pub fn novel_epub_set_progress(cfi: String, pct: Option<u32>) -> Result<(), String> {
     let book_id = crate::novel::with_opened_book(|book| {
         let epub = book.as_epub().ok_or("当前不是 EPUB 会话")?;
         Ok(epub.book_id.clone())
     })?;
-    set_nov_epub_progress(&book_id, &cfi)
+    set_nov_epub_progress(&book_id, &cfi, pct)
 }
 
 /// 关闭当前书籍会话（前端 close 时调用；及时释放文件句柄，

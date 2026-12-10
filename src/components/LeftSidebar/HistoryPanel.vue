@@ -2,21 +2,18 @@
 import { invoke } from '@tauri-apps/api/core';
 import { onMounted, onUnmounted, reactive, Ref, ref } from 'vue';
 import { useNovelStore } from '../../store/novel';
-import { ElScrollbar, ElInput } from 'element-plus';
+import { Novel, LibraryRecord } from '../../api/novel';
+import { ElScrollbar, ElInput, ElMessage } from 'element-plus';
+import * as dialog from '@tauri-apps/plugin-dialog';
 
 const novel_store = useNovelStore();
-
-type type_record_novel = {
-    book_id: string,
-    name: string,
-    path: string,
-}
 
 const ref_div_history_list = ref() as Ref<HTMLElement>;
 const dev_menu = ref();
 const search_input = ref('');
-const records_novel = reactive([]) as Array<type_record_novel>;
-const show_records_novel = reactive([]) as Array<type_record_novel>;
+const records_novel = reactive([]) as Array<LibraryRecord>;
+const show_records_novel = reactive([]) as Array<LibraryRecord>;
+const importing = ref(false);
 const is_show_menu = ref(false);
 let cur_index: number;
 
@@ -30,12 +27,45 @@ function dclick_novel(index: number) {
     novel_store.open(show_records_novel[index].path);
 }
 
-onMounted(async () => {
-    const record: Array<type_record_novel> = await invoke("cfg_nov_get_records", {});
-    for (const i of record) {
-        records_novel.push(i);
+async function refresh_records() {
+    const record: Array<LibraryRecord> = await invoke("cfg_nov_get_records", {});
+    records_novel.length = 0;
+    records_novel.push(...record);
+    search_fun(search_input.value);
+}
+
+// M6：多选导入 TXT / EPUB，一次加入书库（不自动打开）
+async function import_books() {
+    if (importing.value) return;
+    const selected = await dialog.open({
+        multiple: true,
+        filters: [{ name: '电子书', extensions: ['txt', 'epub'] }],
+    });
+    if (!selected) return;
+    const paths = Array.isArray(selected) ? selected : [selected];
+    if (paths.length === 0) return;
+    importing.value = true;
+    try {
+        const before = records_novel.length;
+        const all = await Novel.batch_add(paths);
+        records_novel.length = 0;
+        records_novel.push(...all);
+        search_fun(search_input.value);
+        const added = all.length - before;
+        if (added > 0) {
+            ElMessage.success(added === 1 ? '已导入 1 本书籍' : `已导入 ${added} 本书籍`);
+        } else {
+            ElMessage.info('所选书籍均已在书库中');
+        }
+    } catch (e) {
+        await dialog.message(String(e), { title: '导入失败', kind: 'error' });
+    } finally {
+        importing.value = false;
     }
-    show_records_novel.push(...records_novel);
+}
+
+onMounted(async () => {
+    await refresh_records();
 
     ref_div_history_list.value.oncontextmenu = (e: MouseEvent) => {
         let index = -1;
@@ -81,6 +111,7 @@ async function del_record() {
     cur_index = -1;
 }
 
+// 书名搜索：统一以记录 `name` 字段过滤（EPUB 已在打开时同步包内 title）
 function search_fun(v: string) {
     if (v.length === 0) {
         show_records_novel.length = 0;
@@ -96,23 +127,37 @@ function search_fun(v: string) {
     <div class="HistoryPanel panel-shell">
         <div class="panel-title">历史记录</div>
         <div class="panel-search">
-            <el-input v-model="search_input" @input="search_fun" placeholder="搜索记录" clearable size="small" />
+            <el-input v-model="search_input" @input="search_fun" placeholder="搜索书名" clearable size="small" />
+        </div>
+        <div class="panel-import">
+            <button class="import-btn" :disabled="importing" title="多选 TXT / EPUB 一次加入书库" @click="import_books">
+                {{ importing ? '导入中…' : '导入书籍' }}
+            </button>
         </div>
         <div class="panel-list">
             <el-scrollbar>
                 <div ref="ref_div_history_list">
                     <div
                         v-for="(item, index) in show_records_novel"
-                        :key="item.path + index"
+                        :key="item.book_id + index"
                         class="panel-item"
                         :class="{ 'is-active': novel_store.path === item.path }"
                         @dblclick="dclick_novel(index)"
                         :title="item.name"
                     >
-                        {{ item.name }}
+                        <div class="item-line">
+                            <span class="fmt-badge" :class="item.format">{{ item.format === 'epub' ? 'EPUB' : 'TXT' }}</span>
+                            <span class="item-name">{{ item.name }}</span>
+                        </div>
+                        <div v-if="item.progress_pct != null && item.progress_pct > 0" class="item-progress">
+                            <div class="bar">
+                                <div class="fill" :style="{ width: item.progress_pct + '%' }" />
+                            </div>
+                            <span class="pct">{{ item.progress_pct }}%</span>
+                        </div>
                     </div>
                     <div v-if="show_records_novel.length === 0" class="panel-empty">
-                        暂无阅读记录<br>打开一本小说开始寻幽
+                        暂无阅读记录<br>导入或打开一本小说开始寻幽
                     </div>
                 </div>
             </el-scrollbar>
@@ -122,3 +167,94 @@ function search_fun(v: string) {
         </div>
     </div>
 </template>
+
+<style scoped lang="scss">
+.HistoryPanel {
+    .panel-import {
+        flex-shrink: 0;
+        padding: 0 12px 10px;
+
+        .import-btn {
+            width: 100%;
+            padding: 6px 0;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            background: var(--surface-raised);
+            color: var(--text-color1);
+            font-size: 12px;
+            cursor: pointer;
+            transition: background-color 0.18s var(--ease), color 0.18s var(--ease);
+
+            &:hover:not(:disabled) {
+                background: var(--hover-color);
+                color: var(--text-color);
+            }
+
+            &:disabled {
+                opacity: 0.6;
+                cursor: default;
+            }
+        }
+    }
+
+    .panel-item {
+        white-space: normal;
+    }
+
+    .item-line {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        overflow: hidden;
+
+        .fmt-badge {
+            flex-shrink: 0;
+            padding: 1px 6px;
+            border-radius: 999px;
+            font-size: 10px;
+            letter-spacing: 0.04em;
+            background: var(--accent-soft);
+            color: var(--accent-strong);
+
+            &.epub {
+                background: var(--active-color);
+            }
+        }
+
+        .item-name {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+    }
+
+    .item-progress {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 4px;
+
+        .bar {
+            flex: 1;
+            height: 3px;
+            border-radius: 999px;
+            background: var(--track-color);
+            overflow: hidden;
+
+            .fill {
+                height: 100%;
+                border-radius: inherit;
+                background: var(--accent);
+                transition: width 0.25s var(--ease);
+            }
+        }
+
+        .pct {
+            flex-shrink: 0;
+            font-size: 10px;
+            font-variant-numeric: tabular-nums;
+            color: var(--text-color1);
+        }
+    }
+}
+</style>
