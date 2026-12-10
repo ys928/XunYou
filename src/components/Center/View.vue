@@ -181,6 +181,15 @@ watch(
 	},
 );
 
+// P1-1：段距 / 首行缩进影响分页容量，即时重建（对齐基本不影响换行，但一并监听保持一致）
+watch(
+	() => [style_store.paragraph_spacing, style_store.text_indent, style_store.text_align],
+	() => {
+		if (!novel_store.isopen) return;
+		scheduleRebuild(frontView.value.page.startLine ?? novel_store.cur_line_idx);
+	},
+);
+
 watch(
 	() => novel_store.isopen,
 	(open) => {
@@ -901,6 +910,8 @@ async function onPositiveClick() {
 	flex: 1;
 	min-height: 0;
 	overflow: hidden;
+	// P1-1：正文对齐
+	text-align: var(--para-align, left);
 	padding: 6px var(--reading-pad, 32px) 8px;
 }
 
@@ -949,8 +960,9 @@ async function onPositiveClick() {
 		user-select: text;
 		font-family: inherit;
 		font-weight: inherit;
-		margin: 0.7em 0;
-		text-indent: 2em;
+		// P1-1：段距 / 首行缩进走全局变量（设置抽屉即时生效）
+		margin: var(--para-gap, 0.7em) 0;
+		text-indent: var(--para-indent, 2em);
 
 		&.continued {
 			text-indent: 0;
@@ -967,8 +979,8 @@ async function onPositiveClick() {
 // EPUB 章内切片排版（分页模式下与 EpubView 滚动排版保持一致）
 @mixin epub-content {
 	:deep(p) {
-		margin: 0.8em 0;
-		text-indent: 2em;
+		margin: var(--para-gap, 0.8em) 0;
+		text-indent: var(--para-indent, 2em);
 		word-break: break-word;
 	}
 

@@ -18,6 +18,9 @@ type app_style = {
   reading_width?: number,
   page_margin?: number,
   paper?: 'default' | 'sepia' | 'green' | 'dark',
+  paragraph_spacing?: number,
+  text_indent?: number,
+  text_align?: 'left' | 'justify',
 }
 
 const style_store = useStyleStore();
@@ -34,6 +37,17 @@ function on_document_keydown(e: KeyboardEvent) {
   if ((e.key === 'X' || e.key === 'x') && e.ctrlKey && e.shiftKey) {
     e.preventDefault();
   }
+  // P1-1：Ctrl+, 打开/关闭阅读设置抽屉（输入状态下不劫持）
+  if ((e.key === ',' || e.key === '<') && e.ctrlKey && !e.altKey && !e.metaKey) {
+    if (isTypingTarget(e.target)) return;
+    e.preventDefault();
+    layout_store.toggle_settings();
+  }
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return !!target.closest('input, textarea, .el-dialog, .el-message-box, [contenteditable="true"]');
 }
 
 onBeforeMount(async () => {
@@ -46,7 +60,10 @@ onBeforeMount(async () => {
     setting.reading_mode ?? 'paged',
     setting.reading_width ?? 780,
     setting.page_margin ?? 40,
-    setting.paper ?? 'default'
+    setting.paper ?? 'default',
+    setting.paragraph_spacing ?? 7,
+    setting.text_indent ?? 20,
+    setting.text_align ?? 'left'
   );
 });
 

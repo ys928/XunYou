@@ -4,6 +4,7 @@ import { ref, watch } from 'vue'
 
 export type ReadingMode = 'paged' | 'scroll';
 export type PaperKind = 'default' | 'sepia' | 'green' | 'dark';
+export type TextAlign = 'left' | 'justify';
 
 export const PAPER_OPTIONS: Array<{ value: PaperKind; label: string }> = [
 	{ value: 'default', label: '跟随主题' },
@@ -36,6 +37,12 @@ export const useStyleStore = defineStore('style', () => {
     const page_margin = ref(40);
     // M5：纸张背景预设
     const paper = ref<PaperKind>('default');
+    // P1-1：段距（0.1em 为单位，7 = 0.7em）
+    const paragraph_spacing = ref(7);
+    // P1-1：首行缩进（0.1em 为单位，20 = 2em，0 表示无缩进）
+    const text_indent = ref(20);
+    // P1-1：正文对齐
+    const text_align = ref<TextAlign>('left');
     //渲染样式
     const style = ref({
         fontSize: font_size.value + 'px',
@@ -53,7 +60,10 @@ export const useStyleStore = defineStore('style', () => {
         rmode: ReadingMode = 'paged',
         rwidth = 780,
         pmargin = 40,
-        ppaper: PaperKind = 'default'
+        ppaper: PaperKind = 'default',
+        pspacing = 7,
+        tindent = 20,
+        talign: TextAlign = 'left'
     ) {
         font_size.value = fsize;
         font_weight.value = fweight;
@@ -63,6 +73,9 @@ export const useStyleStore = defineStore('style', () => {
         reading_width.value = rwidth;
         page_margin.value = pmargin;
         paper.value = ppaper;
+        paragraph_spacing.value = pspacing;
+        text_indent.value = tindent;
+        text_align.value = talign;
         render();
         apply_page_vars();
     }
@@ -107,6 +120,21 @@ export const useStyleStore = defineStore('style', () => {
         save();
     }
 
+    function set_paragraph_spacing(spacing: number) {
+        paragraph_spacing.value = spacing;
+        save();
+    }
+
+    function set_text_indent(indent: number) {
+        text_indent.value = indent;
+        save();
+    }
+
+    function set_text_align(align: TextAlign) {
+        text_align.value = align;
+        save();
+    }
+
     function render() {
         style.value = {
             fontSize: font_size.value + 'px',
@@ -122,6 +150,10 @@ export const useStyleStore = defineStore('style', () => {
         const root = document.documentElement;
         root.style.setProperty('--reading-w', `${reading_width.value}px`);
         root.style.setProperty('--reading-pad', `${page_margin.value}px`);
+        // P1-1：段距 / 首行缩进 / 对齐（.line 与 EPUB 段落统一消费）
+        root.style.setProperty('--para-gap', `${paragraph_spacing.value / 10}em`);
+        root.style.setProperty('--para-indent', `${text_indent.value / 10}em`);
+        root.style.setProperty('--para-align', text_align.value === 'justify' ? 'justify' : 'left');
         const preset = paper.value === 'default' ? null : PAPER_COLORS[paper.value];
         if (preset) {
             root.style.setProperty('--page-bg', preset.bg);
@@ -143,19 +175,24 @@ export const useStyleStore = defineStore('style', () => {
                 reading_mode: reading_mode.value,
                 reading_width: reading_width.value,
                 page_margin: page_margin.value,
-                paper: paper.value
+                paper: paper.value,
+                paragraph_spacing: paragraph_spacing.value,
+                text_indent: text_indent.value,
+                text_align: text_align.value
             }
         });
     }
 
     // 排版项变化即时生效（含初始化）
-    watch([reading_width, page_margin, paper], () => apply_page_vars(), { immediate: false });
+    watch([reading_width, page_margin, paper, paragraph_spacing, text_indent, text_align], () => apply_page_vars(), { immediate: false });
 
     return {
         font_family, font_size, font_weight, line_height, reading_mode,
         reading_width, page_margin, paper,
+        paragraph_spacing, text_indent, text_align,
         style, set, set_reading_mode, set_font_size, set_font_family, set_font_weight,
         set_line_height, set_reading_width, set_page_margin, set_paper,
+        set_paragraph_spacing, set_text_indent, set_text_align,
         apply_page_vars, save
     }
 })

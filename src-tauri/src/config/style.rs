@@ -30,6 +30,15 @@ pub struct StyleInfo {
     /// 纸张背景（M5）：default 跟随主题 / sepia 护眼黄 / green 护眼绿 / dark 夜间纸张
     #[serde(default)]
     pub paper: PaperKind,
+    /// 段距（P1-1，0.1em 为单位，默认 7 = 0.7em，与旧版 .line margin 一致）
+    #[serde(default = "default_paragraph_spacing")]
+    pub paragraph_spacing: u32,
+    /// 首行缩进（P1-1，0.1em 为单位，默认 20 = 2em）
+    #[serde(default = "default_text_indent")]
+    pub text_indent: u32,
+    /// 正文对齐（P1-1）：left 左对齐（旧行为）/ justify 两端对齐
+    #[serde(default)]
+    pub text_align: TextAlign,
 }
 
 fn default_reading_width() -> u32 {
@@ -38,6 +47,14 @@ fn default_reading_width() -> u32 {
 
 fn default_page_margin() -> u32 {
     40
+}
+
+fn default_paragraph_spacing() -> u32 {
+    7
+}
+
+fn default_text_indent() -> u32 {
+    20
 }
 
 /// 阅读纸张预设（需求 §4.4 背景色 / 护眼色）
@@ -55,6 +72,15 @@ pub enum PaperKind {
     Dark,
 }
 
+/// 正文对齐（P1-1）。left 保持旧版浏览器默认行为
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum TextAlign {
+    #[default]
+    Left,
+    Justify,
+}
+
 impl Default for StyleInfo {
     fn default() -> Self {
         Self {
@@ -66,6 +92,9 @@ impl Default for StyleInfo {
             reading_width: default_reading_width(),
             page_margin: default_page_margin(),
             paper: PaperKind::default(),
+            paragraph_spacing: default_paragraph_spacing(),
+            text_indent: default_text_indent(),
+            text_align: TextAlign::default(),
         }
     }
 }
@@ -99,6 +128,10 @@ mod tests {
         assert_eq!(style.page_margin, 40);
         assert_eq!(style.paper, PaperKind::Default);
         assert_eq!(style.reading_mode, ReadingMode::Paged);
+        // P1-1 新增排版字段的旧配置默认值
+        assert_eq!(style.paragraph_spacing, 7);
+        assert_eq!(style.text_indent, 20);
+        assert_eq!(style.text_align, TextAlign::Left);
     }
 
     #[test]
@@ -107,6 +140,9 @@ mod tests {
             reading_width: 900,
             page_margin: 64,
             paper: PaperKind::Sepia,
+            paragraph_spacing: 12,
+            text_indent: 0,
+            text_align: TextAlign::Justify,
             ..StyleInfo::default()
         };
         let json = serde_json::to_string(&style).unwrap();

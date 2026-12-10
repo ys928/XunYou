@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { onBeforeMount, ref, watch } from 'vue';
-import { useStyleStore, PAPER_OPTIONS, PaperKind } from '../../store/style';
+import { useStyleStore, PAPER_OPTIONS, PaperKind, TextAlign } from '../../store/style';
 import { useLayoutStore } from '../../store/layout';
 import { useNovelStore } from '../../store/novel';
-import { ElInputNumber, ElSelect, ElOption, ElSlider, ElIcon } from 'element-plus';
+import { ElInputNumber, ElSelect, ElOption, ElSlider, ElSwitch, ElIcon } from 'element-plus';
 import { Close } from '@element-plus/icons-vue';
 
 const style_store = useStyleStore();
@@ -17,6 +17,11 @@ const fonts = [
 	{ value: '黑体', label: '黑体' },
 ];
 
+const align_options: Array<{ value: TextAlign; label: string }> = [
+	{ value: 'left', label: '左对齐' },
+	{ value: 'justify', label: '两端对齐' },
+];
+
 const font_size = ref(0);
 const font_weight = ref(0);
 const line_height = ref(0);
@@ -25,6 +30,12 @@ const reading_mode = ref<'paged' | 'scroll'>('paged');
 const reading_width = ref(780);
 const page_margin = ref(40);
 const paper = ref<PaperKind>('default');
+// P1-1：段距 / 首行缩进 / 对齐（0.1em 为单位的展示换算在模板层做）
+const paragraph_spacing = ref(7);
+const text_indent = ref(20);
+const text_align = ref<TextAlign>('left');
+// P2-7 自动阅读占位开关（当前版本不可用，仅预留入口）
+const auto_read = ref(false);
 
 watch(reading_mode, (mode) => {
 	style_store.set_reading_mode(mode);
@@ -55,6 +66,15 @@ watch(page_margin, () => {
 watch(paper, () => {
 	style_store.set_paper(paper.value);
 });
+watch(paragraph_spacing, () => {
+	style_store.set_paragraph_spacing(paragraph_spacing.value);
+});
+watch(text_indent, () => {
+	style_store.set_text_indent(text_indent.value);
+});
+watch(text_align, () => {
+	style_store.set_text_align(text_align.value);
+});
 
 onBeforeMount(() => {
 	font_size.value = style_store.font_size;
@@ -65,6 +85,9 @@ onBeforeMount(() => {
 	reading_width.value = style_store.reading_width;
 	page_margin.value = style_store.page_margin;
 	paper.value = style_store.paper;
+	paragraph_spacing.value = style_store.paragraph_spacing;
+	text_indent.value = style_store.text_indent;
+	text_align.value = style_store.text_align;
 });
 
 function close() {
@@ -119,6 +142,27 @@ function close() {
 			<div class="set_card">
 				<div class="label">页边距（{{ page_margin }}px）</div>
 				<el-slider v-model="page_margin" :min="8" :max="96" :step="4" />
+			</div>
+			<div class="set_card">
+				<div class="label">段距（{{ (paragraph_spacing / 10).toFixed(1) }}em）</div>
+				<el-slider v-model="paragraph_spacing" :min="0" :max="20" :step="1" />
+			</div>
+			<div class="set_card">
+				<div class="label">首行缩进（{{ (text_indent / 10).toFixed(1) }}em）</div>
+				<el-slider v-model="text_indent" :min="0" :max="40" :step="5" />
+			</div>
+			<div class="set_card">
+				<div class="label">正文对齐</div>
+				<el-select v-model="text_align" placeholder="选择对齐方式" size="small">
+					<el-option v-for="item in align_options" :key="item.value" :label="item.label" :value="item.value" />
+				</el-select>
+			</div>
+			<!-- P2-7 自动阅读占位入口（当前版本未实现，仅展示） -->
+			<div class="set_card">
+				<div class="label auto-row">
+					<span>自动阅读</span>
+					<el-switch v-model="auto_read" disabled size="small" title="即将推出（P2 自动阅读）" />
+				</div>
 			</div>
 			<!-- P0-6：编码入口从底栏迁到设置（次要位置），仅 TXT 生效 -->
 			<div class="set_card" v-if="novel_store.isopen && novel_store.format === 'txt'">
@@ -200,6 +244,12 @@ function close() {
 			font-size: 12px;
 			color: var(--text-color1);
 			letter-spacing: 0.04em;
+
+			&.auto-row {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+			}
 		}
 
 		:deep(.el-input-number),

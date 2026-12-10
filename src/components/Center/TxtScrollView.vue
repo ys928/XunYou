@@ -330,11 +330,14 @@ function on_negative_click() {
 
 .txt-content {
 	color: var(--page-fg, var(--text-c3));
+	// P1-1：正文对齐
+	text-align: var(--para-align, left);
 
 	.line {
 		word-break: break-all;
-		margin: 0.7em 0;
-		text-indent: 2em;
+		// P1-1：段距 / 首行缩进走全局变量（设置抽屉即时生效）
+		margin: var(--para-gap, 0.7em) 0;
+		text-indent: var(--para-indent, 2em);
 		user-select: text;
 
 		&::selection {

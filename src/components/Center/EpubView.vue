@@ -335,11 +335,13 @@ function on_negative_click() {
 
 .epub-content {
 	color: var(--page-fg, var(--text-c3));
+	// P1-1：正文对齐
+	text-align: var(--para-align, left);
 
 	// 章节为消毒后的 HTML，统一按阅读器排版覆盖出版样式
 	:deep(p) {
-		margin: 0.8em 0;
-		text-indent: 2em;
+		margin: var(--para-gap, 0.8em) 0;
+		text-indent: var(--para-indent, 2em);
 		word-break: break-word;
 	}
 
