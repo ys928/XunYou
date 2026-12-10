@@ -119,7 +119,7 @@ export const DEFAULT_HOTKEY_TABLE: Array<{ keys: string; label: string }> = [
 	{ keys: 'Ctrl+O', label: '打开书籍' },
 	{ keys: 'Ctrl+X', label: '关闭当前书籍' },
 	{ keys: 'Ctrl+F', label: '正文搜索' },
-	{ keys: 'Ctrl+B', label: '书签面板' },
+	{ keys: 'Ctrl+B', label: '在当前位置添加书签' },
 	{ keys: 'Ctrl+J', label: '目录面板' },
 	{ keys: 'Ctrl+,', label: '阅读设置' },
 	{ keys: 'F11', label: '全屏切换' },

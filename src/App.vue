@@ -3,7 +3,8 @@ import TopBar from './components/TopBar.vue';
 import ReaderControls from './components/ReaderControls.vue';
 import EncodingPicker from './components/EncodingPicker.vue';
 import SettingsDrawer from './components/RightSidebar/SettingsDrawer.vue';
-import { onBeforeMount, onMounted, onUnmounted } from 'vue';
+import BookmarkQuickAdd from './components/BookmarkQuickAdd.vue';
+import { onBeforeMount, onMounted, onUnmounted, ref } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
 import { useStyleStore } from './store/style';
 import { useCursorStore } from './store/cursor';
@@ -31,6 +32,8 @@ type app_style = {
 const style_store = useStyleStore();
 const cursor_store = useCursorStore();
 const layout_store = useLayoutStore();
+// P2-6：一键加书签对话框
+const bookmark_quick_add = ref<InstanceType<typeof BookmarkQuickAdd> | null>(null);
 // P1-3：专注模式下 chrome 悬停唤出（顶 / 底热区短暂显示，超时隐藏）
 const { chrome_top, chrome_bottom } = useChromeAutoHide();
 
@@ -53,12 +56,14 @@ register({
   },
 });
 
+// P2-6：Ctrl+B 改为「在当前位置一键加书签」（弹备注输入框，可留空）；
+// 书签面板从左侧导航栏进入
 register({
-  id: 'global.bookmark',
+  id: 'global.bookmark-add',
   keys: 'Ctrl+B',
-  label: '书签面板',
+  label: '在当前位置添加书签',
   combo: { key: 'b', ctrl: true },
-  handler: () => layout_store.open_secondary('bookmark'),
+  handler: () => bookmark_quick_add.value?.quick_add(),
 });
 
 register({
@@ -169,6 +174,8 @@ onUnmounted(() => {
     <!-- 底部控制条随底部热区悬停显示 -->
     <ReaderControls v-show="chrome_bottom" />
     <EncodingPicker />
+    <!-- P2-6：Ctrl+B 一键加书签 -->
+    <BookmarkQuickAdd ref="bookmark_quick_add" />
   </div>
 </template>
 

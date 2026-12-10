@@ -374,6 +374,26 @@ pub fn del_nov_bookmark(book_id: &str, id: &str) {
     });
 }
 
+/// P2-6：编辑书签备注（label）。找到书签返回 true；书或书签不存在返回 false。
+#[tauri::command(async)]
+pub fn cfg_nov_edit_bookmark(book_id: String, id: String, label: String) -> bool {
+    with_config(|cfg| {
+        if let Some(nov) = cfg.record.iter_mut().find(|r| r.book_id == book_id) {
+            if let Some(bm) = nov.bookmarks.iter_mut().find(|b| b.id == id) {
+                bm.label = label;
+                return true;
+            }
+        }
+        false
+    })
+}
+
+/// P2-6：跨书删除书签（按 book_id 定位，不要求该书处于打开状态）
+#[tauri::command(async)]
+pub fn cfg_nov_del_bookmark(book_id: String, id: String) {
+    del_nov_bookmark(&book_id, &id);
+}
+
 /// P2-4：覆盖某本书的标签集合（多对多：同一标签可挂多本书）。空标签与重复项被过滤。
 #[tauri::command(async)]
 pub fn cfg_nov_set_tags(book_id: String, tags: Vec<String>) {

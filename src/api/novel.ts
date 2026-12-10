@@ -76,6 +76,8 @@ export type LibraryRecord = {
 	cover_path?: string | null;
 	last_read_at?: number | null;
 	tags?: string[];
+	/** P2-6：跨书书签列表需要完整书签数据（cfg_nov_get_records 返回全量 NovelInfo） */
+	bookmarks?: Bookmark[];
 };
 
 export type NovelMeta = {
@@ -215,6 +217,11 @@ export class Novel {
 	/// P2-5：批量移出书库；deleteFiles 为 true 时同时删除本地文件（文案必须明确区分）
 	static async remove_records(bookIds: string[], deleteFiles: boolean): Promise<number> {
 		return await invoke<number>('cfg_nov_remove_records', { bookIds, deleteFiles });
+	}
+
+	/// P2-6：编辑书签备注
+	static async edit_bookmark(bookId: string, id: string, label: string): Promise<boolean> {
+		return await invoke<boolean>('cfg_nov_edit_bookmark', { bookId, id, label });
 	}
 
 	/// 重定位：把记录指向新路径，保留进度与书签（M7）

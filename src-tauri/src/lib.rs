@@ -26,6 +26,8 @@ pub fn run() {
             config::app::cfg_get_novel_folder,
             config::novel::cfg_nov_del_record,
             config::novel::cfg_nov_remove_records,
+            config::novel::cfg_nov_edit_bookmark,
+            config::novel::cfg_nov_del_bookmark,
             config::novel::cfg_nov_get_records,
             config::novel::cfg_nov_add_records,
             config::novel::cfg_nov_check_missing,
