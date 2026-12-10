@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useLayoutStore } from './layout'
 
 export const useShowStore = defineStore('show', () => {
     // 中心提示信息
@@ -8,8 +9,10 @@ export const useShowStore = defineStore('show', () => {
     // 中心加载动图
     const show_loading = ref(false);
 
-    // M5 沉浸式阅读：隐藏顶栏 / 侧栏 / 状态栏，单击阅读区切换
-    const immersive = ref(false);
+    // M5 沉浸式阅读 → P0-1 演进为 layout.focusMode。
+    // immersive 保留为兼容别名（读 / 写都代理到 layout store），旧调用点逐步迁移后移除
+    const layout_store = useLayoutStore();
+    const immersive = computed(() => layout_store.focusMode);
 
     function set_prompt(show: boolean) {
         show_prompt.value = show;
@@ -20,11 +23,11 @@ export const useShowStore = defineStore('show', () => {
     }
 
     function set_immersive(show: boolean) {
-        immersive.value = show;
+        layout_store.set_focus_mode(show);
     }
 
     function toggle_immersive() {
-        immersive.value = !immersive.value;
+        layout_store.toggle_focus_mode();
     }
 
     return { show_loading, show_prompt, immersive, set_loading, set_prompt, set_immersive, toggle_immersive };

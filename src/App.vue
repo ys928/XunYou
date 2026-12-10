@@ -6,7 +6,7 @@ import { onBeforeMount, onMounted, onUnmounted } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
 import { useStyleStore } from './store/style';
 import { useCursorStore } from './store/cursor';
-import { useShowStore } from './store/show';
+import { useLayoutStore } from './store/layout';
 
 type app_style = {
   font_size: number,
@@ -21,7 +21,7 @@ type app_style = {
 
 const style_store = useStyleStore();
 const cursor_store = useCursorStore();
-const show_store = useShowStore();
+const layout_store = useLayoutStore();
 
 function on_document_keydown(e: KeyboardEvent) {
   if ((e.key === 'f' || e.key === 'F') && e.ctrlKey) {
@@ -63,19 +63,19 @@ onUnmounted(() => {
 
 <template>
   <div class="MainWindow" :style="{ cursor: cursor_store.style }">
-    <Titlebar v-show="!show_store.immersive" name="寻幽" />
+    <Titlebar v-show="!layout_store.focusMode" name="寻幽" />
     <div class="MainPanel">
       <router-view name="LeftSidebar" v-slot="{ Component }">
-        <component :is="Component" v-show="!show_store.immersive" />
+        <component :is="Component" v-show="!layout_store.focusMode" />
       </router-view>
       <router-view v-slot="{ Component }">
         <component :is="Component" />
       </router-view>
       <router-view name="RightSidebar" v-slot="{ Component }">
-        <component :is="Component" v-show="!show_store.immersive" />
+        <component :is="Component" v-show="!layout_store.focusMode" />
       </router-view>
     </div>
-    <Statusbar v-show="!show_store.immersive" />
+    <Statusbar v-show="!layout_store.focusMode" />
     <EncodingPicker />
   </div>
 </template>
