@@ -1,12 +1,18 @@
 <script setup lang="ts">
 // P0-3：应用设置面板 —— 一级导航「设置」的二级内容
 // 当前包含原「工具箱」的数据备份能力；阅读排版设置在右侧设置抽屉（P0-4 起为唯一入口）
+// P1-4：新增快捷键只读键位表 + 冲突提示（自定义改键在 P2-10）
 import Toolbox from './Toolbox.vue';
 import { useLayoutStore } from '../../store/layout';
+import { DEFAULT_HOTKEY_TABLE, detect_hotkey_conflicts } from '../../composables/useHotkeys';
+import { computed } from 'vue';
 import { ElIcon } from 'element-plus';
-import { Setting } from '@element-plus/icons-vue';
+import { Setting, Warning } from '@element-plus/icons-vue';
 
 const layout_store = useLayoutStore();
+
+// 注册表冲突检测（实时）：正常情况下默认键位表互不冲突，出现重复注册时提示
+const conflicts = computed(() => detect_hotkey_conflicts());
 </script>
 
 <template>
@@ -18,6 +24,18 @@ const layout_store = useLayoutStore();
                 <el-icon size="14"><Setting /></el-icon>
                 <span>打开阅读设置抽屉</span>
             </button>
+        </div>
+        <div class="section-label">快捷键</div>
+        <div class="hotkey-box">
+            <div v-if="conflicts.length > 0" class="hotkey-conflict">
+                <el-icon size="13"><Warning /></el-icon>
+                <span>检测到 {{ conflicts.length }} 处键位冲突（{{ conflicts.map((c) => c.ids.join(', ')).join('；') }}），请检查快捷键注册</span>
+            </div>
+            <div v-for="item in DEFAULT_HOTKEY_TABLE" :key="item.keys" class="hotkey-row">
+                <span class="hk-label">{{ item.label }}</span>
+                <span class="hk-keys">{{ item.keys }}</span>
+            </div>
+            <div class="hotkey-note">自定义键位将在后续版本提供</div>
         </div>
         <div class="section-label">数据备份</div>
         <Toolbox />
@@ -59,6 +77,58 @@ const layout_store = useLayoutStore();
             }
         }
     }
+
+    .hotkey-box {
+        flex-shrink: 0;
+        margin: 0 12px 10px;
+        padding: 6px 10px;
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-md);
+        background: var(--surface-raised);
+
+        .hotkey-conflict {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 0;
+            font-size: 11px;
+            color: var(--warning-color, #d9a03c);
+        }
+
+        .hotkey-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 3px 0;
+            font-size: 12px;
+            color: var(--text-color1);
+
+            .hk-label {
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .hk-keys {
+                flex-shrink: 0;
+                padding: 1px 8px;
+                border: 1px solid var(--border-color);
+                border-radius: var(--radius-sm);
+                background: var(--surface);
+                font-size: 11px;
+                font-family: Consolas, monospace;
+                color: var(--text-color);
+            }
+        }
+
+        .hotkey-note {
+            padding: 5px 0 2px;
+            font-size: 11px;
+            color: var(--text-color1);
+            opacity: 0.75;
+        }
+    }
 }
 </style>
-

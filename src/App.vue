@@ -9,6 +9,8 @@ import { useStyleStore } from './store/style';
 import { useCursorStore } from './store/cursor';
 import { useLayoutStore } from './store/layout';
 import { useChromeAutoHide } from './composables/useChromeAutoHide';
+import { useHotkeys } from './composables/useHotkeys';
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 
 type app_style = {
   font_size: number,
@@ -30,27 +32,92 @@ const layout_store = useLayoutStore();
 // P1-3：专注模式下 chrome 悬停唤出（顶 / 底热区短暂显示，超时隐藏）
 const { chrome_top, chrome_bottom } = useChromeAutoHide();
 
+// P1-4：全局默认快捷键统一注册（Ctrl+F / Ctrl+B / Ctrl+J / Ctrl+, / F11 / Esc）。
+// 各阅读器的翻页 / 滚动键在对应阅读器组件内注册；输入框内不劫持由注册表统一处理。
+const { register } = useHotkeys();
+
+register({
+  id: 'global.find',
+  keys: 'Ctrl+F',
+  label: '正文搜索',
+  combo: { key: 'f', ctrl: true },
+  handler: () => {
+    // 开关语义：已处于搜索面板再按收起
+    if (layout_store.navTab === 'find' && layout_store.secondaryOpen) {
+      layout_store.close_secondary();
+    } else {
+      layout_store.open_secondary('find');
+    }
+  },
+});
+
+register({
+  id: 'global.bookmark',
+  keys: 'Ctrl+B',
+  label: '书签面板',
+  combo: { key: 'b', ctrl: true },
+  handler: () => layout_store.open_secondary('bookmark'),
+});
+
+register({
+  id: 'global.toc',
+  keys: 'Ctrl+J',
+  label: '目录面板',
+  combo: { key: 'j', ctrl: true },
+  handler: () => {
+    // 开关语义：已处于目录面板再按收起（与 Rail 点击行为一致）
+    if (layout_store.navTab === 'toc' && layout_store.secondaryOpen) {
+      layout_store.close_secondary();
+    } else {
+      layout_store.open_secondary('toc');
+    }
+  },
+});
+
+register({
+  id: 'global.settings',
+  keys: 'Ctrl+,',
+  label: '阅读设置',
+  combo: { key: ',', ctrl: true },
+  handler: () => layout_store.toggle_settings(),
+});
+
+register({
+  id: 'global.fullscreen',
+  keys: 'F11',
+  label: '全屏切换',
+  combo: { key: 'F11' },
+  handler: () => {
+    const win = getCurrentWebviewWindow();
+    void win.isFullscreen().then((fs) => win.setFullscreen(!fs));
+  },
+});
+
+// Esc：先关右侧抽屉，再退专注
+register({
+  id: 'global.escape',
+  keys: 'Esc',
+  label: '关闭抽屉 / 退出专注',
+  combo: { key: 'Escape' },
+  handler: () => {
+    if (layout_store.settingsOpen) {
+      layout_store.set_settings_open(false);
+      return;
+    }
+    if (layout_store.focusMode) {
+      layout_store.set_focus_mode(false);
+    }
+  },
+});
+
+// 浏览器默认行为抑制（打印 / devtools 快捷键），不属于功能快捷键，不进设置页键位表
 function on_document_keydown(e: KeyboardEvent) {
-  if ((e.key === 'f' || e.key === 'F') && e.ctrlKey) {
-    e.preventDefault();
-  }
   if ((e.key === 'p' || e.key === 'P') && e.ctrlKey) {
     e.preventDefault();
   }
   if ((e.key === 'X' || e.key === 'x') && e.ctrlKey && e.shiftKey) {
     e.preventDefault();
   }
-  // P1-1：Ctrl+, 打开/关闭阅读设置抽屉（输入状态下不劫持）
-  if ((e.key === ',' || e.key === '<') && e.ctrlKey && !e.altKey && !e.metaKey) {
-    if (isTypingTarget(e.target)) return;
-    e.preventDefault();
-    layout_store.toggle_settings();
-  }
-}
-
-function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return !!target.closest('input, textarea, .el-dialog, .el-message-box, [contenteditable="true"]');
 }
 
 onBeforeMount(async () => {

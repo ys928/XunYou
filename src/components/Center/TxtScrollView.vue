@@ -3,6 +3,7 @@ import { Ref, computed, nextTick, onMounted, onUnmounted, reactive, ref, watch }
 import { useNovelStore } from '../../store/novel';
 import { useStyleStore } from '../../store/style';
 import { useShowStore } from '../../store/show';
+import { useHotkeys } from '../../composables/useHotkeys';
 import { Bookmark } from '../../api/novel';
 import { ElMessage, ElInput, ElDialog, ElButton } from 'element-plus';
 
@@ -47,13 +48,11 @@ function on_document_click(e: MouseEvent) {
 onMounted(() => {
 	novel_store.set_jump_fun(fun_jump);
 	document.addEventListener('click', on_document_click);
-	document.addEventListener('keydown', on_keydown);
 	void nextTick().then(() => restore_pending());
 });
 
 onUnmounted(() => {
 	document.removeEventListener('click', on_document_click);
-	document.removeEventListener('keydown', on_keydown);
 	if (saveTimer) clearTimeout(saveTimer);
 });
 
@@ -134,38 +133,77 @@ function on_scroll() {
 	saveTimer = window.setTimeout(() => update_position(), SAVE_DEBOUNCE_MS);
 }
 
+// P1-4：滚动阅读键统一走 useHotkeys 注册表。↑/↓ 行级滚动，PageUp/PageDown/←/→ 整屏滚动，
+// Space 整屏下滚；到章节边界时切换章节。输入保护与修饰键匹配由注册表处理。
+const { register } = useHotkeys();
+
+register({
+	id: 'reader.txt-scroll.down',
+	keys: '↓',
+	label: '下滚（滚动模式）',
+	combo: { key: 'ArrowDown' },
+	handler: () => void scroll_key_action('ArrowDown'),
+});
+register({
+	id: 'reader.txt-scroll.up',
+	keys: '↑',
+	label: '上滚（滚动模式）',
+	combo: { key: 'ArrowUp' },
+	handler: () => void scroll_key_action('ArrowUp'),
+});
+register({
+	id: 'reader.txt-scroll.page-down',
+	combo: { key: 'PageDown' },
+	handler: () => void scroll_key_action('PageDown'),
+});
+register({
+	id: 'reader.txt-scroll.right',
+	combo: { key: 'ArrowRight' },
+	handler: () => void scroll_key_action('ArrowRight'),
+});
+register({
+	id: 'reader.txt-scroll.page-up',
+	combo: { key: 'PageUp' },
+	handler: () => void scroll_key_action('PageUp'),
+});
+register({
+	id: 'reader.txt-scroll.left',
+	combo: { key: 'ArrowLeft' },
+	handler: () => void scroll_key_action('ArrowLeft'),
+});
+register({
+	id: 'reader.txt-scroll.space',
+	combo: { key: ' ' },
+	skipInteractive: true,
+	handler: () => void scroll_key_action('PageDown'),
+});
+
 // 键盘滚动；到章节边界时切换章节
-function on_keydown(e: KeyboardEvent) {
+function scroll_key_action(key: string) {
 	if (!novel_store.isopen || novel_store.format !== 'txt') return;
-	if (isTypingTarget(e.target)) return;
-	if (e.ctrlKey || e.altKey || e.metaKey) return;
 	const sc = scroller.value;
 	if (!sc) return;
 	const atBottom = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2;
 	const atTop = sc.scrollTop <= 2;
-	if (e.key === 'ArrowDown') {
-		e.preventDefault();
+	if (key === 'ArrowDown') {
 		if (atBottom) {
 			void turn_chapter('next');
 		} else {
 			sc.scrollBy({ top: ARROW_STEP_PX });
 		}
-	} else if (e.key === 'ArrowUp') {
-		e.preventDefault();
+	} else if (key === 'ArrowUp') {
 		if (atTop) {
 			void turn_chapter('prev');
 		} else {
 			sc.scrollBy({ top: -ARROW_STEP_PX });
 		}
-	} else if (e.key === 'PageDown' || e.key === 'ArrowRight') {
-		e.preventDefault();
+	} else if (key === 'PageDown' || key === 'ArrowRight') {
 		if (atBottom) {
 			void turn_chapter('next');
 		} else {
 			sc.scrollBy({ top: sc.clientHeight * PAGE_STEP_RATIO });
 		}
-	} else if (e.key === 'PageUp' || e.key === 'ArrowLeft') {
-		e.preventDefault();
+	} else if (key === 'PageUp' || key === 'ArrowLeft') {
 		if (atTop) {
 			void turn_chapter('prev');
 		} else {
@@ -189,11 +227,6 @@ async function fun_jump(chap: number, line: number) {
 	show_store.set_prompt(false);
 	pending_line = line;
 	await novel_store.set_show_chapter(chap);
-}
-
-function isTypingTarget(target: EventTarget | null): boolean {
-	if (!(target instanceof HTMLElement)) return false;
-	return !!target.closest('input, textarea, .el-dialog, .el-message-box, [contenteditable="true"]');
 }
 
 // ---- 右键书签 ----

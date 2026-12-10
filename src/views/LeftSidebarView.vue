@@ -69,7 +69,6 @@ onMounted(() => {
 	document.addEventListener('mousedown', on_document_mousedown);
 	document.addEventListener('mouseup', on_document_mouseup);
 	document.addEventListener('mousemove', on_document_mousemove);
-	document.addEventListener('keydown', on_document_keydown);
 	div_divid_line.value.addEventListener('mouseenter', () => {
 		if (cursor_store.need_change) {
 			cursor_store.set_style('ew-resize');
@@ -87,32 +86,9 @@ onUnmounted(() => {
 	document.removeEventListener('mousedown', on_document_mousedown);
 	document.removeEventListener('mouseup', on_document_mouseup);
 	document.removeEventListener('mousemove', on_document_mousemove);
-	document.removeEventListener('keydown', on_document_keydown);
 });
 
-// Ctrl+F 打开正文搜索面板；Ctrl+J 打开/关闭目录面板；输入状态下不劫持
-function on_document_keydown(e: KeyboardEvent) {
-	if (isTypingTarget(e.target)) return;
-	if ((e.key === 'f' || e.key === 'F') && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
-		e.preventDefault();
-		layout_store.open_secondary('find');
-		return;
-	}
-	// P1-2：Ctrl+J 目录开关（与 Rail 点击行为一致：已开目录再按收起）
-	if ((e.key === 'j' || e.key === 'J') && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
-		e.preventDefault();
-		if (layout_store.navTab === 'toc' && layout_store.secondaryOpen) {
-			layout_store.close_secondary();
-		} else {
-			layout_store.open_secondary('toc');
-		}
-	}
-}
-
-function isTypingTarget(target: EventTarget | null): boolean {
-	if (!(target instanceof HTMLElement)) return false;
-	return !!target.closest('input, textarea, .el-dialog, .el-message-box, [contenteditable="true"]');
-}
+// P1-4：Ctrl+F / Ctrl+J 已迁移至 useHotkeys 全局注册表（App.vue）
 
 function left_panel_mo() {
 	if (cursor_store.need_change) {

@@ -4,6 +4,7 @@ import { useNovelStore } from '../../store/novel';
 import { useStyleStore } from '../../store/style';
 import { useShowStore } from '../../store/show';
 import { Bookmark } from '../../api/novel';
+import { useHotkeys } from '../../composables/useHotkeys';
 import { ElMessage, ElInput, ElDialog, ElButton } from 'element-plus';
 import { ReaderPage, calcBookPager, emptyPage, findPageByLine, paginateChapter } from '../../reader/paginate';
 import { findEpubPageByCfi, paginateEpubChapter } from '../../reader/epubPaginate';
@@ -105,7 +106,6 @@ onMounted(async () => {
 	novel_store.set_jump_fun(fun_jump);
 
 	document.addEventListener('click', on_document_click);
-	document.addEventListener('keydown', on_keydown);
 
 	const target = ref_book.value || ref_stage.value;
 	if (target) {
@@ -141,27 +141,58 @@ onMounted(async () => {
 
 onUnmounted(() => {
 	document.removeEventListener('click', on_document_click);
-	document.removeEventListener('keydown', on_keydown);
 	resizeObserver?.disconnect();
 	if (resizeTimer) clearTimeout(resizeTimer);
 	if (wheelResetTimer) clearTimeout(wheelResetTimer);
 });
 
-async function on_keydown(e: KeyboardEvent) {
-	if (isTypingTarget(e.target)) return;
+// P1-4：分页阅读器翻页键统一走 useHotkeys 注册表（输入框内不劫持、修饰键精确匹配由注册表处理）。
+// ←/→ 翻页、↑/↓ 同翻页（分页模式无滚动语义）、Space 下一页
+const { register } = useHotkeys();
 
-	if (e.ctrlKey || e.altKey || e.metaKey) return;
-
-	const nextKeys = ['ArrowRight', 'ArrowDown', 'PageDown'];
-	const prevKeys = ['ArrowLeft', 'ArrowUp', 'PageUp'];
-	if (nextKeys.includes(e.key)) {
-		e.preventDefault();
-		turnPage('next');
-	} else if (prevKeys.includes(e.key)) {
-		e.preventDefault();
-		turnPage('prev');
-	}
-}
+register({
+	id: 'reader.paged.next',
+	keys: '→ / PageDown',
+	label: '下一页',
+	combo: { key: 'ArrowRight' },
+	handler: () => void turnPage('next'),
+});
+register({
+	id: 'reader.paged.next-down',
+	combo: { key: 'ArrowDown' },
+	handler: () => void turnPage('next'),
+});
+register({
+	id: 'reader.paged.next-pagedown',
+	combo: { key: 'PageDown' },
+	handler: () => void turnPage('next'),
+});
+register({
+	id: 'reader.paged.prev',
+	keys: '← / PageUp',
+	label: '上一页',
+	combo: { key: 'ArrowLeft' },
+	handler: () => void turnPage('prev'),
+});
+register({
+	id: 'reader.paged.prev-up',
+	combo: { key: 'ArrowUp' },
+	handler: () => void turnPage('prev'),
+});
+register({
+	id: 'reader.paged.prev-pageup',
+	combo: { key: 'PageUp' },
+	handler: () => void turnPage('prev'),
+});
+register({
+	id: 'reader.paged.space',
+	keys: 'Space',
+	label: '下一页',
+	combo: { key: ' ' },
+	// 焦点在按钮上时 Space 会触发按钮点击，交给按钮原生行为
+	skipInteractive: true,
+	handler: () => void turnPage('next'),
+});
 
 watch(
 	() => style_store.style,

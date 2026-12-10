@@ -10,6 +10,7 @@ import { useStyleStore } from '../store/style';
 import { useCursorStore } from '../store/cursor';
 import { useNovelStore } from '../store/novel';
 import { Novel } from '../api/novel';
+import { useHotkeys } from '../composables/useHotkeys';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import * as dialog from '@tauri-apps/plugin-dialog';
 import * as fs from '@tauri-apps/plugin-fs';
@@ -34,47 +35,57 @@ const reader_kind = computed(() => {
 });
 
 // 文件级快捷键（Ctrl+O / Ctrl+X）与拖拽打开对所有阅读格式通用，
-// 放在 CenterView 以免阅读组件按格式切换时丢失监听
-async function on_document_keydown(e: KeyboardEvent) {
-	if (isTypingTarget(e.target)) return;
-	if (e.key === 'Escape' && show_store.immersive) {
-		show_store.set_immersive(false);
-		return;
-	}
-	if (e.ctrlKey && e.key === 'o') {
-		const selected = await dialog.open({
-			multiple: true,
-			filters: [
-				{
-					name: '电子书',
-					extensions: ['txt', 'epub'],
-				},
-			],
-		});
-		if (selected === null) return;
-		const paths = Array.isArray(selected) ? selected : [selected];
-		if (paths.length === 0) return;
-		// M6：多选一次打开 —— 全部加入书库，打开第一个文件
-		if (paths.length > 1) {
-			await Novel.batch_add(paths);
-			ElMessage.success(`已加入 ${paths.length} 本书籍`);
-		}
-		await fun_open_book(paths[0]);
-		return;
-	}
+// 放在 CenterView 以免阅读组件按格式切换时丢失监听。
+// P1-4：快捷键统一走 useHotkeys 注册表（Esc 退专注已由全局注册表处理）
+const { register } = useHotkeys();
 
-	if (e.ctrlKey && e.key === 'x') {
-		e.preventDefault();
-		const ret = await ElMessageBox.confirm('确定要关闭当前小说？', '注意', {
-			confirmButtonText: '关闭',
-			cancelButtonText: '取消',
-			type: 'warning',
-		});
-		if (ret == 'confirm') {
-			await novel_store.close();
-			show_store.set_prompt(true);
-			ElMessage.success('关闭成功');
-		}
+register({
+	id: 'app.open-book',
+	keys: 'Ctrl+O',
+	label: '打开书籍',
+	combo: { key: 'o', ctrl: true },
+	handler: () => void open_book_dialog(),
+});
+
+register({
+	id: 'app.close-book',
+	keys: 'Ctrl+X',
+	label: '关闭当前书籍',
+	combo: { key: 'x', ctrl: true },
+	handler: () => void close_book_confirm(),
+});
+
+async function open_book_dialog() {
+	const selected = await dialog.open({
+		multiple: true,
+		filters: [
+			{
+				name: '电子书',
+				extensions: ['txt', 'epub'],
+			},
+		],
+	});
+	if (selected === null) return;
+	const paths = Array.isArray(selected) ? selected : [selected];
+	if (paths.length === 0) return;
+	// M6：多选一次打开 —— 全部加入书库，打开第一个文件
+	if (paths.length > 1) {
+		await Novel.batch_add(paths);
+		ElMessage.success(`已加入 ${paths.length} 本书籍`);
+	}
+	await fun_open_book(paths[0]);
+}
+
+async function close_book_confirm() {
+	const ret = await ElMessageBox.confirm('确定要关闭当前小说？', '注意', {
+		confirmButtonText: '关闭',
+		cancelButtonText: '取消',
+		type: 'warning',
+	});
+	if (ret == 'confirm') {
+		await novel_store.close();
+		show_store.set_prompt(true);
+		ElMessage.success('关闭成功');
 	}
 }
 
@@ -90,11 +101,6 @@ async function fun_open_book(path: string) {
 	} else {
 		await dialog.message('不支持该类型文件！', { title: '打开失败', kind: 'warning' });
 	}
-}
-
-function isTypingTarget(target: EventTarget | null): boolean {
-	if (!(target instanceof HTMLElement)) return false;
-	return !!target.closest('input, textarea, .el-dialog, .el-message-box, [contenteditable="true"]');
 }
 
 // M5 沉浸式：单击阅读区切换顶栏 / 侧栏 / 状态栏；Esc 退出
@@ -116,7 +122,6 @@ onMounted(async () => {
 		}
 	});
 
-	document.addEventListener('keydown', on_document_keydown);
 	event
 		.listen<Array<string>>('tauri://drag-drop', (e) => {
 			const paths = (e.payload as any).paths as Array<string>;
@@ -137,7 +142,6 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
-	document.removeEventListener('keydown', on_document_keydown);
 	unlisten_drag_drop?.();
 	unlisten_drag_drop = null;
 });

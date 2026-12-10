@@ -5,6 +5,7 @@ import { useStyleStore } from '../../store/style';
 import { useShowStore } from '../../store/show';
 import { build_cfi, resolve_cfi } from '../../reader/cfi';
 import { Bookmark } from '../../api/novel';
+import { useHotkeys } from '../../composables/useHotkeys';
 import { ElMessage, ElInput, ElDialog, ElButton } from 'element-plus';
 
 const SAVE_DEBOUNCE_MS = 500;
@@ -48,13 +49,11 @@ function on_document_click(e: MouseEvent) {
 onMounted(() => {
 	novel_store.set_jump_fun(fun_jump);
 	document.addEventListener('click', on_document_click);
-	document.addEventListener('keydown', on_keydown);
 	void nextTick().then(() => restore_pending());
 });
 
 onUnmounted(() => {
 	document.removeEventListener('click', on_document_click);
-	document.removeEventListener('keydown', on_keydown);
 	if (saveTimer) clearTimeout(saveTimer);
 	// 切换阅读模式 / 关闭时冲刷当前位置，保证滚动 → 分页切换不丢进度
 	if (novel_store.isopen && novel_store.format === 'epub') {
@@ -150,49 +149,80 @@ function on_scroll() {
 	saveTimer = window.setTimeout(() => compute_and_save_cfi(), SAVE_DEBOUNCE_MS);
 }
 
+// P1-4：EPUB 滚动阅读键统一走 useHotkeys 注册表（滚动到边界时切换章节）
+const { register } = useHotkeys();
+
+register({
+	id: 'reader.epub-scroll.right',
+	keys: '→ / PageDown',
+	label: '下翻一屏（EPUB 滚动）',
+	combo: { key: 'ArrowRight' },
+	handler: () => void epub_scroll_key_action('ArrowRight'),
+});
+register({
+	id: 'reader.epub-scroll.pagedown',
+	combo: { key: 'PageDown' },
+	handler: () => void epub_scroll_key_action('PageDown'),
+});
+register({
+	id: 'reader.epub-scroll.left',
+	combo: { key: 'ArrowLeft' },
+	handler: () => void epub_scroll_key_action('ArrowLeft'),
+});
+register({
+	id: 'reader.epub-scroll.pageup',
+	combo: { key: 'PageUp' },
+	handler: () => void epub_scroll_key_action('PageUp'),
+});
+register({
+	id: 'reader.epub-scroll.down',
+	combo: { key: 'ArrowDown' },
+	handler: () => void epub_scroll_key_action('ArrowDown'),
+});
+register({
+	id: 'reader.epub-scroll.up',
+	combo: { key: 'ArrowUp' },
+	handler: () => void epub_scroll_key_action('ArrowUp'),
+});
+register({
+	id: 'reader.epub-scroll.space',
+	combo: { key: ' ' },
+	skipInteractive: true,
+	handler: () => void epub_scroll_key_action('ArrowRight'),
+});
+
 // 键盘：滚动到边界时切换章节（滚动阅读为主路径），章内按键滚动
-function on_keydown(e: KeyboardEvent) {
+function epub_scroll_key_action(key: string) {
 	if (!novel_store.isopen || novel_store.format !== 'epub') return;
-	if (isTypingTarget(e.target)) return;
-	if (e.ctrlKey || e.altKey || e.metaKey) return;
 	const sc = scroller.value;
 	if (!sc) return;
 	const atBottom = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2;
 	const atTop = sc.scrollTop <= 2;
-	if (['ArrowRight', 'PageDown'].includes(e.key)) {
-		e.preventDefault();
+	if (['ArrowRight', 'PageDown'].includes(key)) {
 		if (atBottom) {
 			void novel_store.next_chapter();
 		} else {
 			sc.scrollBy({ top: sc.clientHeight * 0.9 });
 		}
-	} else if (['ArrowLeft', 'PageUp'].includes(e.key)) {
-		e.preventDefault();
+	} else if (['ArrowLeft', 'PageUp'].includes(key)) {
 		if (atTop) {
 			void novel_store.prev_chapter();
 		} else {
 			sc.scrollBy({ top: -sc.clientHeight * 0.9 });
 		}
-	} else if (e.key === 'ArrowDown') {
-		e.preventDefault();
+	} else if (key === 'ArrowDown') {
 		if (atBottom) {
 			void novel_store.next_chapter();
 		} else {
 			sc.scrollBy({ top: 64 });
 		}
-	} else if (e.key === 'ArrowUp') {
-		e.preventDefault();
+	} else if (key === 'ArrowUp') {
 		if (atTop) {
 			void novel_store.prev_chapter();
 		} else {
 			sc.scrollBy({ top: -64 });
 		}
 	}
-}
-
-function isTypingTarget(target: EventTarget | null): boolean {
-	if (!(target instanceof HTMLElement)) return false;
-	return !!target.closest('input, textarea, .el-dialog, .el-message-box, [contenteditable="true"]');
 }
 
 // 目录 / 章节跳转统一入口
