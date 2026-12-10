@@ -59,8 +59,7 @@ async function import_backup() {
 </script>
 
 <template>
-    <div class="Toolbox panel-shell">
-        <div class="panel-title">工具箱</div>
+    <div class="Toolbox">
         <div class="tools-group">
             <div class="tool-card">
                 <div class="tool-name">备份个人数据</div>
@@ -78,6 +77,10 @@ async function import_backup() {
 
 <style scoped lang="scss">
 .Toolbox {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+
     .tools-group {
         padding: 4px 12px 16px;
         display: flex;

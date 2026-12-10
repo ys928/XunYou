@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { invoke } from '@tauri-apps/api/core';
-import { onMounted, onUnmounted, reactive, Ref, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, Ref, ref, watch } from 'vue';
 import { useNovelStore } from '../../store/novel';
 import { useLibraryStore } from '../../store/library';
 import { Novel, LibraryRecord } from '../../api/novel';
@@ -9,6 +9,13 @@ import * as dialog from '@tauri-apps/plugin-dialog';
 
 const novel_store = useNovelStore();
 const library_store = useLibraryStore();
+
+// P0-3：同一份数据源在「书架」与「历史」两种语境下复用（仅标题与空态文案不同）
+const props = withDefaults(defineProps<{ variant?: 'shelf' | 'history' }>(), { variant: 'history' });
+const panel_title = computed(() => (props.variant === 'shelf' ? '书架' : '历史记录'));
+const empty_text = computed(() =>
+    props.variant === 'shelf' ? '书架空空如也\n导入或打开一本小说开始寻幽' : '暂无阅读记录\n导入或打开一本小说开始寻幽'
+);
 
 const ref_div_history_list = ref() as Ref<HTMLElement>;
 const dev_menu = ref();
@@ -170,7 +177,7 @@ function search_fun(v: string) {
 
 <template>
     <div class="HistoryPanel panel-shell">
-        <div class="panel-title">历史记录</div>
+        <div class="panel-title">{{ panel_title }}</div>
         <div class="panel-search">
             <el-input v-model="search_input" @input="search_fun" placeholder="搜索书名" clearable size="small" />
         </div>
@@ -203,7 +210,7 @@ function search_fun(v: string) {
                         </div>
                     </div>
                     <div v-if="show_records_novel.length === 0" class="panel-empty">
-                        暂无阅读记录<br>导入或打开一本小说开始寻幽
+                        {{ empty_text }}
                     </div>
                 </div>
             </el-scrollbar>

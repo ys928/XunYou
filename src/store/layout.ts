@@ -11,6 +11,7 @@ const CORE_TABS: Array<NavTab> = ['library', 'discover', 'history', 'bookmark', 
 const KEY_NAV_TAB = 'xunyou.layout.navTab';
 const KEY_NAV_COLLAPSED = 'xunyou.layout.navCollapsed';
 const KEY_SECONDARY_OPEN = 'xunyou.layout.secondaryOpen';
+const KEY_SECONDARY_WIDTH = 'xunyou.layout.secondaryWidth';
 
 function load_nav_tab(): NavTab {
     try {
@@ -42,6 +43,19 @@ function save_bool(key: string, value: boolean) {
     }
 }
 
+function load_number(key: string, fallback: number): number {
+    try {
+        const saved = localStorage.getItem(key);
+        if (saved !== null) {
+            const n = Number(saved);
+            if (Number.isFinite(n)) return n;
+        }
+    } catch {
+        // ignore
+    }
+    return fallback;
+}
+
 // P0-1：应用工作状态与布局骨架状态显式建模
 // - TopBar + (NavRail + SecondaryPane) + Reader + SettingsDrawer 的显隐 / 宽度都从这里取
 // - 布局偏好（navTab / navCollapsed / secondaryOpen）本地持久化，刷新后恢复
@@ -62,13 +76,14 @@ export const useLayoutStore = defineStore('layout', () => {
     const focusMode = ref(false);
 
     // 左侧二级面板宽度（px，拖拽分隔线调整）
-    const secondaryWidth = ref(240);
+    const secondaryWidth = ref(load_number(KEY_SECONDARY_WIDTH, 240));
 
-    watch([navTab, secondaryOpen, navCollapsed], () => {
+    watch([navTab, secondaryOpen, navCollapsed, secondaryWidth], () => {
         save_bool(KEY_NAV_COLLAPSED, navCollapsed.value);
         save_bool(KEY_SECONDARY_OPEN, secondaryOpen.value);
         try {
             localStorage.setItem(KEY_NAV_TAB, navTab.value);
+            localStorage.setItem(KEY_SECONDARY_WIDTH, String(secondaryWidth.value));
         } catch {
             // ignore
         }
