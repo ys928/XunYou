@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { invoke } from '@tauri-apps/api/core';
-import { onMounted, onUnmounted, reactive, Ref, ref } from 'vue';
+import { onMounted, onUnmounted, reactive, Ref, ref, watch } from 'vue';
 import { useNovelStore } from '../../store/novel';
+import { useLibraryStore } from '../../store/library';
 import { Novel, LibraryRecord } from '../../api/novel';
 import { ElScrollbar, ElInput, ElMessage } from 'element-plus';
 import * as dialog from '@tauri-apps/plugin-dialog';
 
 const novel_store = useNovelStore();
+const library_store = useLibraryStore();
 
 const ref_div_history_list = ref() as Ref<HTMLElement>;
 const dev_menu = ref();
@@ -24,11 +26,37 @@ function on_document_click(e: MouseEvent) {
 }
 
 function dclick_novel(index: number) {
-    novel_store.open(show_records_novel[index].path);
+    const item = show_records_novel[index];
+    if (!item) return;
+    // 文件丢失：双击进入重定位流程（保留进度与书签）
+    if (item.path_missing) {
+        void relocate(item);
+        return;
+    }
+    novel_store.open(item.path);
+}
+
+// M7 重定位：为丢失文件的记录重新指定路径，进度与书签按 book_id 保留
+async function relocate(item: LibraryRecord) {
+    const selected = await dialog.open({
+        multiple: false,
+        filters: [{ name: '电子书', extensions: ['txt', 'epub'] }],
+        title: `重新定位「${item.name}」`,
+    });
+    if (!selected || Array.isArray(selected)) return;
+    try {
+        await Novel.relocate(item.book_id, selected);
+        await refresh_records();
+        ElMessage.success('已重新定位，进度与书签已保留');
+        await novel_store.open(selected);
+    } catch (e) {
+        await dialog.message(String(e), { title: '重定位失败', kind: 'error' });
+    }
 }
 
 async function refresh_records() {
-    const record: Array<LibraryRecord> = await invoke("cfg_nov_get_records", {});
+    // M7：顺带检查文件是否仍存在，更新 path_missing 标记
+    const record: Array<LibraryRecord> = await Novel.check_missing();
     records_novel.length = 0;
     records_novel.push(...record);
     search_fun(search_input.value);
@@ -93,6 +121,14 @@ onUnmounted(() => {
     document.removeEventListener("click", on_document_click);
 });
 
+// 备份导入等外部变更书库后刷新列表
+watch(
+    () => library_store.version,
+    () => {
+        void refresh_records();
+    },
+);
+
 async function del_record() {
     if (cur_index == -1) return;
     // cur_index 是过滤后展示列表中的位置，直接用它索引全量列表在搜索状态下会删错记录，
@@ -109,6 +145,15 @@ async function del_record() {
     show_records_novel.splice(cur_index, 1);
     is_show_menu.value = false;
     cur_index = -1;
+}
+
+function relocate_record() {
+    if (cur_index == -1) return;
+    const target = show_records_novel[cur_index];
+    is_show_menu.value = false;
+    cur_index = -1;
+    if (!target) return;
+    void relocate(target);
 }
 
 // 书名搜索：统一以记录 `name` 字段过滤（EPUB 已在打开时同步包内 title）
@@ -148,6 +193,7 @@ function search_fun(v: string) {
                         <div class="item-line">
                             <span class="fmt-badge" :class="item.format">{{ item.format === 'epub' ? 'EPUB' : 'TXT' }}</span>
                             <span class="item-name">{{ item.name }}</span>
+                            <span v-if="item.path_missing" class="missing-badge">文件丢失</span>
                         </div>
                         <div v-if="item.progress_pct != null && item.progress_pct > 0" class="item-progress">
                             <div class="bar">
@@ -163,6 +209,7 @@ function search_fun(v: string) {
             </el-scrollbar>
         </div>
         <div class="ctx-menu" ref="dev_menu" v-show="is_show_menu">
+            <div class="item" @click="relocate_record">重新定位</div>
             <div class="item" @click="del_record">删除记录</div>
         </div>
     </div>
@@ -225,6 +272,15 @@ function search_fun(v: string) {
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
+        }
+
+        .missing-badge {
+            flex-shrink: 0;
+            padding: 1px 6px;
+            border-radius: 999px;
+            font-size: 10px;
+            background: color-mix(in srgb, var(--error-color) 16%, transparent);
+            color: var(--error-color);
         }
     }
 

@@ -259,6 +259,41 @@ pub fn book_id_for_path(path: &str) -> Option<String> {
     get_novel_record_by_path(path).map(|r| r.book_id)
 }
 
+/// 检查书库中每个记录的文件是否仍然存在，更新 `path_missing` 标记并返回全量记录。
+/// 历史面板打开时调用一次；文件移动后由此引导重定位（M7）。
+#[tauri::command(async)]
+pub fn cfg_nov_check_missing() -> Vec<NovelInfo> {
+    with_config(|cfg| {
+        for rec in cfg.record.iter_mut() {
+            rec.path_missing = !std::path::Path::new(&rec.path).exists();
+        }
+        cfg.record.clone()
+    })
+}
+
+/// 重定位：把 `book_id` 对应记录指向新路径（文件移动 / 改名后找回进度与书签）。
+/// 校验新文件存在且为支持的格式；格式随扩展名更新。
+#[tauri::command(async)]
+pub fn cfg_nov_relocate(book_id: String, new_path: String) -> Result<NovelInfo, String> {
+    let lower = new_path.to_ascii_lowercase();
+    if !(lower.ends_with(".txt") || lower.ends_with(".epub")) {
+        return Err("仅支持 TXT / EPUB 文件".to_string());
+    }
+    if !Path::new(&new_path).exists() {
+        return Err("所选文件不存在".to_string());
+    }
+    let mut relocated: Option<NovelInfo> = None;
+    with_config(|cfg| {
+        if let Some(rec) = cfg.record.iter_mut().find(|r| r.book_id == book_id) {
+            rec.path = new_path.clone();
+            rec.path_missing = false;
+            rec.format = infer_format(&new_path);
+            relocated = Some(rec.clone());
+        }
+    });
+    relocated.ok_or_else(|| "没有找到该书籍".to_string())
+}
+
 /// 记录 EPUB 阅读位置（CFI，高频写：防抖落盘）；`pct` 同步书库展示进度
 pub fn set_nov_epub_progress(book_id: &str, cfi: &str, pct: Option<u32>) -> Result<(), String> {
     with_config_deferred(

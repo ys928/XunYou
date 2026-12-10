@@ -170,4 +170,24 @@ export class Novel {
 	static async batch_add(paths: string[]): Promise<LibraryRecord[]> {
 		return await invoke<LibraryRecord[]>('cfg_nov_add_records', { paths });
 	}
+
+	/// 检查书库记录的文件是否仍然存在，返回带 path_missing 标记的全量列表（M7）
+	static async check_missing(): Promise<LibraryRecord[]> {
+		return await invoke<LibraryRecord[]>('cfg_nov_check_missing', {});
+	}
+
+	/// 重定位：把记录指向新路径，保留进度与书签（M7）
+	static async relocate(bookId: string, newPath: string): Promise<LibraryRecord> {
+		return await invoke<LibraryRecord>('cfg_nov_relocate', { bookId, newPath });
+	}
+
+	/// 导出配置备份（全量 JSON）（M7）
+	static async backup_export(path: string): Promise<void> {
+		return await invoke('cfg_backup_export', { path });
+	}
+
+	/// 导入配置备份（全量替换，M7）；返回导入的书记录数
+	static async backup_import(path: string): Promise<number> {
+		return await invoke<number>('cfg_backup_import', { path });
+	}
 }

@@ -12,6 +12,7 @@ use std::sync::{Mutex, OnceLock};
 use style::StyleInfo;
 
 pub mod app;
+pub mod backup;
 pub mod migrate;
 pub mod novel;
 pub mod style;
