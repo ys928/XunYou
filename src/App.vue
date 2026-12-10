@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import Titlebar from './components/Titlebar.vue';
+import TopBar from './components/TopBar.vue';
 import Statusbar from './components/Statusbar.vue';
 import EncodingPicker from './components/EncodingPicker.vue';
 import { onBeforeMount, onMounted, onUnmounted } from 'vue';
@@ -63,7 +63,7 @@ onUnmounted(() => {
 
 <template>
   <div class="MainWindow" :style="{ cursor: cursor_store.style }">
-    <Titlebar v-show="!layout_store.focusMode" name="寻幽" />
+    <TopBar v-show="!layout_store.focusMode" />
     <div class="MainPanel">
       <router-view name="LeftSidebar" v-slot="{ Component }">
         <component :is="Component" v-show="!layout_store.focusMode" />
