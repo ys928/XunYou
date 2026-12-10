@@ -1,0 +1,204 @@
+/* 寻幽 UI 主题 —— 将 Element Plus 设计令牌对齐 style.css 中的语义色 */
+
+:root,
+html.light {
+    --el-color-primary: var(--accent-strong);
+    --el-color-primary-light-3: color-mix(in srgb, var(--accent-strong) 72%, white);
+    --el-color-primary-light-5: color-mix(in srgb, var(--accent-strong) 50%, white);
+    --el-color-primary-light-7: color-mix(in srgb, var(--accent-strong) 28%, white);
+    --el-color-primary-light-8: color-mix(in srgb, var(--accent-strong) 16%, white);
+    --el-color-primary-light-9: color-mix(in srgb, var(--accent-strong) 8%, white);
+    --el-color-primary-dark-2: color-mix(in srgb, var(--accent-strong) 80%, black);
+
+    --el-color-success: #5a7a5a;
+    --el-color-warning: #b8863a;
+    --el-color-danger: var(--error-color);
+    --el-color-error: var(--error-color);
+    --el-color-info: var(--text-color1);
+
+    --el-bg-color: var(--base-bgc);
+    --el-bg-color-page: var(--base-bgc1);
+    --el-bg-color-overlay: var(--surface-raised);
+
+    --el-text-color-primary: var(--text-color);
+    --el-text-color-regular: var(--text-color1);
+    --el-text-color-secondary: var(--text-color1);
+    --el-text-color-placeholder: color-mix(in srgb, var(--text-color1) 65%, transparent);
+    --el-text-color-disabled: color-mix(in srgb, var(--text-color1) 45%, transparent);
+
+    --el-border-color: var(--border-color);
+    --el-border-color-light: var(--border-subtle);
+    --el-border-color-lighter: var(--border-subtle);
+    --el-border-color-extra-light: var(--hover-color);
+    --el-border-color-hover: color-mix(in srgb, var(--accent) 35%, var(--border-color));
+    --el-border-color-dark: color-mix(in srgb, var(--border-color) 70%, black);
+
+    --el-fill-color-blank: var(--surface);
+    --el-fill-color: var(--surface-raised);
+    --el-fill-color-light: var(--hover-color);
+    --el-fill-color-lighter: var(--hover-color);
+    --el-fill-color-extra-light: var(--accent-soft);
+    --el-fill-color-dark: var(--active-color);
+    --el-fill-color-darker: var(--active-color);
+
+    --el-border-radius-base: var(--radius-sm);
+    --el-border-radius-small: 4px;
+    --el-border-radius-round: 999px;
+
+    --el-font-family: var(--font-ui);
+    --el-font-size-base: 13px;
+
+    --el-box-shadow: var(--shadow-sm);
+    --el-box-shadow-light: var(--shadow-sm);
+    --el-box-shadow-lighter: none;
+    --el-box-shadow-dark: var(--shadow-md);
+
+    --el-mask-color: rgba(0, 0, 0, 0.42);
+    --el-overlay-color-lighter: rgba(0, 0, 0, 0.38);
+
+    --el-switch-on-color: var(--accent-strong);
+    --el-switch-off-color: var(--border-color);
+}
+
+html.dark {
+    color-scheme: dark;
+
+    --el-color-primary: var(--accent-strong);
+    --el-color-primary-light-3: color-mix(in srgb, var(--accent-strong) 72%, #1e1e1e);
+    --el-color-primary-light-5: color-mix(in srgb, var(--accent-strong) 50%, #1e1e1e);
+    --el-color-primary-light-7: color-mix(in srgb, var(--accent-strong) 28%, #1e1e1e);
+    --el-color-primary-light-8: color-mix(in srgb, var(--accent-strong) 14%, #1e1e1e);
+    --el-color-primary-light-9: color-mix(in srgb, var(--accent-strong) 8%, #1e1e1e);
+    --el-color-primary-dark-2: color-mix(in srgb, var(--accent-strong) 88%, white);
+
+    --el-color-success: #6a9a6a;
+    --el-color-warning: #c9a04a;
+    --el-color-danger: var(--error-color);
+    --el-color-error: var(--error-color);
+    --el-color-info: var(--text-color1);
+
+    --el-bg-color: var(--base-bgc);
+    --el-bg-color-page: var(--base-bgc1);
+    --el-bg-color-overlay: var(--surface-raised);
+
+    --el-text-color-primary: var(--text-color);
+    --el-text-color-regular: var(--text-color1);
+    --el-text-color-secondary: var(--text-color1);
+    --el-text-color-placeholder: color-mix(in srgb, var(--text-color1) 55%, transparent);
+    --el-text-color-disabled: color-mix(in srgb, var(--text-color1) 40%, transparent);
+
+    --el-border-color: var(--border-color);
+    --el-border-color-light: var(--border-subtle);
+    --el-border-color-lighter: var(--border-subtle);
+    --el-border-color-extra-light: var(--hover-color);
+    --el-border-color-hover: color-mix(in srgb, var(--accent) 40%, var(--border-color));
+    --el-border-color-dark: color-mix(in srgb, var(--border-color) 60%, white);
+
+    --el-fill-color-blank: var(--surface);
+    --el-fill-color: var(--surface-raised);
+    --el-fill-color-light: var(--hover-color);
+    --el-fill-color-lighter: var(--hover-color);
+    --el-fill-color-extra-light: var(--accent-soft);
+    --el-fill-color-dark: var(--active-color);
+    --el-fill-color-darker: var(--active-color);
+
+    --el-mask-color: rgba(0, 0, 0, 0.55);
+    --el-overlay-color-lighter: rgba(0, 0, 0, 0.48);
+
+    --el-switch-on-color: var(--accent-strong);
+    --el-switch-off-color: var(--border-color);
+}
+
+/* 与 panel-shell / 抽屉一致的控件外观 */
+.el-button {
+    font-weight: 500;
+    transition:
+        background-color 0.18s var(--ease),
+        border-color 0.18s var(--ease),
+        color 0.18s var(--ease);
+}
+
+.el-button--default {
+    --el-button-bg-color: var(--surface);
+    --el-button-border-color: var(--border-color);
+    --el-button-text-color: var(--text-color1);
+    --el-button-hover-bg-color: var(--hover-color);
+    --el-button-hover-border-color: var(--border-color-hover);
+    --el-button-hover-text-color: var(--text-color);
+}
+
+.el-button--primary {
+    --el-button-bg-color: var(--accent-strong);
+    --el-button-border-color: var(--accent-strong);
+    --el-button-text-color: var(--base-bgc);
+    --el-button-hover-bg-color: color-mix(in srgb, var(--accent-strong) 88%, white);
+    --el-button-hover-border-color: color-mix(in srgb, var(--accent-strong) 88%, white);
+    --el-button-hover-text-color: var(--base-bgc);
+}
+
+html.dark .el-button--primary {
+    --el-button-text-color: var(--base-bgc1);
+    --el-button-hover-text-color: var(--base-bgc1);
+}
+
+.el-input__wrapper,
+.el-textarea__inner {
+    box-shadow: 0 0 0 1px var(--el-border-color) inset;
+    transition: box-shadow 0.18s var(--ease);
+}
+
+.el-input__wrapper:hover,
+.el-textarea__inner:hover {
+    box-shadow: 0 0 0 1px var(--el-border-color-hover) inset;
+}
+
+.el-input__wrapper.is-focus {
+    box-shadow: 0 0 0 1px var(--el-color-primary) inset;
+}
+
+.el-dialog {
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border-color);
+    box-shadow: var(--shadow-md);
+}
+
+.el-dialog__header {
+    padding-bottom: 8px;
+    margin-right: 0;
+}
+
+.el-dialog__title {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-color);
+}
+
+.el-message-box {
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border-color);
+    box-shadow: var(--shadow-md);
+}
+
+.el-popper.is-light,
+.el-select__popper.el-popper,
+.el-dropdown__popper.el-popper {
+    border: 1px solid var(--border-color);
+    box-shadow: var(--shadow-md);
+}
+
+.el-select-dropdown__item.is-selected {
+    color: var(--accent-strong);
+    font-weight: 500;
+}
+
+.el-slider__runway {
+    background-color: var(--track-color);
+}
+
+.el-slider__bar {
+    background-color: var(--accent-strong);
+}
+
+.el-slider__button {
+    border-color: var(--accent-strong);
+}

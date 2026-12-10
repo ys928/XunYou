@@ -4,7 +4,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, Ref, ref, watch }
 import { useNovelStore } from '../../store/novel';
 import { useLibraryStore } from '../../store/library';
 import { Novel, LibraryRecord } from '../../api/novel';
-import { ElScrollbar, ElInput, ElMessage, ElDialog, ElButton, ElMessageBox } from 'element-plus';
+import { ElScrollbar, ElInput, ElSelect, ElOption, ElMessage, ElDialog, ElButton, ElMessageBox } from 'element-plus';
 import * as dialog from '@tauri-apps/plugin-dialog';
 
 const novel_store = useNovelStore();

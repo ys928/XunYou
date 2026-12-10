@@ -5,7 +5,7 @@ import { ref } from 'vue';
 import { useLibraryStore } from '../../store/library';
 import { useLayoutStore } from '../../store/layout';
 import { Novel } from '../../api/novel';
-import { ElMessage } from 'element-plus';
+import { ElMessage, ElIcon } from 'element-plus';
 import * as dialog from '@tauri-apps/plugin-dialog';
 
 const library_store = useLibraryStore();

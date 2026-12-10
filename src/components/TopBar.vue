@@ -7,7 +7,7 @@ import { useCursorStore } from "../store/cursor";
 import { useLayoutStore } from "../store/layout";
 import { Novel, LibraryRecord } from "../api/novel";
 import { Sunny, Moon, Reading, Setting } from "@element-plus/icons-vue"
-import { ElMessage, ElSwitch, ElIcon } from 'element-plus'
+import { ElMessage, ElSwitch, ElIcon, ElPopover } from 'element-plus'
 
 const appWindow = getCurrentWebviewWindow()
 const novel_store = useNovelStore();
@@ -333,8 +333,6 @@ function change_theme() {
         }
 
         .theme-switch {
-            --el-switch-on-color: #2a313b;
-            --el-switch-off-color: #dfe4ea;
             height: 22px;
         }
 
