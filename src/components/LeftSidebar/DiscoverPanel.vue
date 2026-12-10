@@ -1,5 +1,43 @@
 <script setup lang="ts">
-// P0-3：「发现」占位面板 —— 在线书源 / 资源入口预留，避免空按钮显得半成品
+// P0-3 / P2-9：「发现」占位页 —— 在线书源 / 资源入口预留说明，避免空按钮显得半成品；
+// 提供本地导入快捷入口，未打开书也能从发现页一步进入书架。
+import { ref } from 'vue';
+import { useLibraryStore } from '../../store/library';
+import { useLayoutStore } from '../../store/layout';
+import { Novel } from '../../api/novel';
+import { ElMessage } from 'element-plus';
+import * as dialog from '@tauri-apps/plugin-dialog';
+
+const library_store = useLibraryStore();
+const layout_store = useLayoutStore();
+const importing = ref(false);
+
+// 快捷导入：与书架共用 batch_add 能力，导入后切到书架查看
+async function import_books() {
+    if (importing.value) return;
+    const selected = await dialog.open({
+        multiple: true,
+        filters: [{ name: '电子书', extensions: ['txt', 'epub'] }],
+    });
+    if (!selected) return;
+    const paths = Array.isArray(selected) ? selected : [selected];
+    if (paths.length === 0) return;
+    importing.value = true;
+    try {
+        const added = await Novel.batch_add(paths).then((all) => all.length);
+        library_store.bump();
+        if (added > 0) {
+            ElMessage.success(added === 1 ? '已导入 1 本书籍，已为你打开书架' : `已导入 ${added} 本书籍，已为你打开书架`);
+        } else {
+            ElMessage.info('所选书籍均已在书库中');
+        }
+        layout_store.open_secondary('library');
+    } catch (e) {
+        await dialog.message(String(e), { title: '导入失败', kind: 'error' });
+    } finally {
+        importing.value = false;
+    }
+}
 </script>
 
 <template>
@@ -18,9 +56,14 @@
             </div>
             <div class="discover-title">在线书源即将到来</div>
             <div class="discover-desc">
-                发现页将提供在线书源与资源入口。<br>
-                目前可先在「书架」导入本地 TXT / EPUB 书籍。
+                发现页计划提供在线书源与资源入口，目前仍在规划中。<br>
+                现阶段可以先导入本地 TXT / EPUB 书籍开始阅读：
             </div>
+            <!-- P2-9：快捷导入入口（与书架共用导入能力） -->
+            <button class="discover-import" :disabled="importing" @click="import_books">
+                {{ importing ? '导入中…' : '导入本地书籍' }}
+            </button>
+            <button class="discover-shelf" @click="layout_store.open_secondary('library')">打开书架</button>
         </div>
     </div>
 </template>
@@ -53,6 +96,42 @@
         font-size: 12px;
         line-height: 1.7;
         color: var(--text-color1);
+    }
+
+    .discover-import {
+        margin-top: 6px;
+        padding: 6px 18px;
+        border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border-color));
+        border-radius: var(--radius-sm);
+        background: var(--accent-soft);
+        color: var(--accent-strong);
+        font-size: 12px;
+        cursor: pointer;
+        transition: background-color 0.18s var(--ease), color 0.18s var(--ease);
+
+        &:hover:not(:disabled) {
+            background: color-mix(in srgb, var(--accent) 24%, transparent);
+        }
+
+        &:disabled {
+            opacity: 0.6;
+            cursor: default;
+        }
+    }
+
+    .discover-shelf {
+        padding: 5px 14px;
+        border: none;
+        border-radius: var(--radius-sm);
+        background: transparent;
+        color: var(--text-color1);
+        font-size: 12px;
+        cursor: pointer;
+        transition: color 0.15s var(--ease);
+
+        &:hover {
+            color: var(--text-color);
+        }
     }
 }
 </style>
