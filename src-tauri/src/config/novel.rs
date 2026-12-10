@@ -66,6 +66,9 @@ pub struct NovelInfo {
     pub position: Option<crate::book::BookPosition>,
     #[serde(default)]
     pub encoding: Option<String>,
+    /// P2-2：本书独立排版设置（可选字段，与全局默认 merge）
+    #[serde(default)]
+    pub style_override: Option<super::style::StyleOverride>,
 }
 
 fn infer_format(path: &str) -> BookFormat {
@@ -130,6 +133,7 @@ pub fn add_nov_record(path: &str, encoding: Option<&str>) -> String {
             progress_pct: None,
             position: None,
             encoding: encoding.map(|s| s.to_string()),
+            style_override: None,
         });
     });
     book_id
@@ -168,6 +172,7 @@ pub fn add_nov_records(paths: &[String]) -> Vec<NovelInfo> {
                 progress_pct: None,
                 position: None,
                 encoding: None,
+                style_override: None,
             });
         }
         cfg.record.clone()

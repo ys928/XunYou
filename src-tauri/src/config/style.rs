@@ -126,6 +126,67 @@ pub fn cfg_app_set_style(style: StyleInfo) {
     with_config(|cfg| cfg.styleinfo = style);
 }
 
+/// P2-2：每书独立排版设置。所有字段可选 —— 打开书时与全局默认 merge，
+/// 未指定的字段继续跟随全局设置变化。
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct StyleOverride {
+    #[serde(default)]
+    pub font_size: Option<u32>,
+    #[serde(default)]
+    pub font_weight: Option<u32>,
+    #[serde(default)]
+    pub line_height: Option<u32>,
+    #[serde(default)]
+    pub font_family: Option<String>,
+    #[serde(default)]
+    pub reading_mode: Option<ReadingMode>,
+    #[serde(default)]
+    pub reading_width: Option<u32>,
+    #[serde(default)]
+    pub page_margin: Option<u32>,
+    #[serde(default)]
+    pub paper: Option<PaperKind>,
+    #[serde(default)]
+    pub paragraph_spacing: Option<u32>,
+    #[serde(default)]
+    pub text_indent: Option<u32>,
+    #[serde(default)]
+    pub text_align: Option<TextAlign>,
+    #[serde(default)]
+    pub custom_bg: Option<String>,
+    #[serde(default)]
+    pub custom_fg: Option<String>,
+}
+
+impl StyleOverride {
+    /// 全部字段为空视为无覆盖（避免存无效的空对象）
+    pub fn is_empty(&self) -> bool {
+        self == &Self::default()
+    }
+}
+
+/// P2-2：读取某本书的独立排版设置（无则为 None）
+#[tauri::command(async)]
+pub fn cfg_nov_get_style_override(book_id: String) -> Option<StyleOverride> {
+    let cfg = get_config();
+    cfg.record
+        .iter()
+        .find(|r| r.book_id == book_id)
+        .and_then(|r| r.style_override.clone())
+}
+
+/// P2-2：写入 / 清除某本书的独立排版设置（传 None 清除）。
+/// 全空覆盖会被规整为 None，避免积累无效数据。
+#[tauri::command(async)]
+pub fn cfg_nov_set_style_override(book_id: String, over: Option<StyleOverride>) {
+    let over = over.filter(|o| !o.is_empty());
+    with_config(|cfg| {
+        if let Some(rec) = cfg.record.iter_mut().find(|r| r.book_id == book_id) {
+            rec.style_override = over;
+        }
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -206,5 +267,17 @@ mod tests {
         assert_eq!(back.paper, PaperKind::Custom);
         assert_eq!(back.custom_bg.as_deref(), Some("#20242b"));
         assert_eq!(back.custom_fg.as_deref(), Some("#cdd3de"));
+    }
+
+    #[test]
+    fn style_override_partial_merge_semantics() {
+        // P2-2：覆盖结构只存用户改过的字段，其余缺省为 None（继续跟随全局）
+        let json = r#"{ "font_size": 20, "paper": "parchment" }"#;
+        let over: StyleOverride = serde_json::from_str(json).expect("parse override");
+        assert_eq!(over.font_size, Some(20));
+        assert_eq!(over.paper, Some(PaperKind::Parchment));
+        assert_eq!(over.reading_width, None);
+        assert!(!over.is_empty());
+        assert!(StyleOverride::default().is_empty());
     }
 }

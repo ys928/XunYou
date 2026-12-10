@@ -2,7 +2,7 @@ use super::novel::BookFormat;
 use super::AppConfigInfo;
 
 /// 当前配置 schema 版本（见 `docs/phase-a-development-plan.md` §5）
-pub const CURRENT_SCHEMA_VERSION: u32 = 2;
+pub const CURRENT_SCHEMA_VERSION: u32 = 3;
 
 /// 对内存中的配置执行迁移；若有改动返回 `true`（调用方负责落盘）。
 pub fn apply_migrations(cfg: &mut AppConfigInfo) -> bool {
@@ -22,6 +22,8 @@ pub fn apply_migrations(cfg: &mut AppConfigInfo) -> bool {
     }
     // v1 -> v2：新增 EPUB CFI 位置与书签 cfi 字段，均为 serde default，
     // 旧记录缺省为空即可，无需回填；此处仅推进版本号并落盘。
+    // v2 -> v3：P2 新增每书排版覆盖（style_override）、标签（tags）、最近阅读时间
+    //（last_read_at）等 serde default 字段，旧配置缺省为空，无需回填。
     if cfg.schema_version < CURRENT_SCHEMA_VERSION {
         cfg.schema_version = CURRENT_SCHEMA_VERSION;
         changed = true;
@@ -112,7 +114,7 @@ mod tests {
     }
 
     #[test]
-    fn migrate_v1_to_v2_keeps_book_id_and_bumps_version() {
+    fn migrate_v1_to_v3_keeps_book_id_and_bumps_version() {
         let mut cfg = AppConfigInfo {
             appinfo: AppInfo::default(),
             record: vec![NovelInfo {
@@ -126,7 +128,7 @@ mod tests {
             schema_version: 1,
         };
         assert!(apply_migrations(&mut cfg));
-        assert_eq!(cfg.schema_version, 2);
+        assert_eq!(cfg.schema_version, CURRENT_SCHEMA_VERSION);
         assert_eq!(cfg.record[0].book_id, "fixed-id");
     }
 
@@ -164,7 +166,7 @@ mod tests {
                 "font_family": "楷体",
                 "reading_mode": "scroll"
             },
-            "schema_version": 2
+            "schema_version": 3
         })
         .to_string();
         let mut cfg: AppConfigInfo = serde_json::from_str(&json).expect("parse v2 json");
@@ -209,7 +211,7 @@ mod tests {
                 "page_margin": 64,
                 "paper": "sepia"
             },
-            "schema_version": 2
+            "schema_version": 3
         })
         .to_string();
         let mut cfg: AppConfigInfo = serde_json::from_str(&json).expect("parse v2 json");

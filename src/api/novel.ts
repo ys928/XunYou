@@ -102,6 +102,23 @@ export type EpubChapter = {
 	html: string;
 };
 
+/// P2-2：每书独立排版设置（可选字段与全局默认 merge，None 表示继续跟随全局）
+export type StyleOverride = {
+	font_size?: number | null;
+	font_weight?: number | null;
+	line_height?: number | null;
+	font_family?: string | null;
+	reading_mode?: 'paged' | 'scroll' | null;
+	reading_width?: number | null;
+	page_margin?: number | null;
+	paper?: 'default' | 'classic' | 'sepia' | 'parchment' | 'green' | 'darkgreen' | 'dark' | 'custom' | null;
+	paragraph_spacing?: number | null;
+	text_indent?: number | null;
+	text_align?: 'left' | 'justify' | null;
+	custom_bg?: string | null;
+	custom_fg?: string | null;
+};
+
 export type EpubMeta = {
 	book_id: string;
 	format: BookFormat;
@@ -189,5 +206,15 @@ export class Novel {
 	/// 导入配置备份（全量替换，M7）；返回导入的书记录数
 	static async backup_import(path: string): Promise<number> {
 		return await invoke<number>('cfg_backup_import', { path });
+	}
+
+	/// P2-2：读取某本书的独立排版设置（无则为 null）
+	static async get_style_override(bookId: string): Promise<StyleOverride | null> {
+		return await invoke<StyleOverride | null>('cfg_nov_get_style_override', { bookId });
+	}
+
+	/// P2-2：写入 / 清除（传 null）某本书的独立排版设置
+	static async set_style_override(bookId: string, over: StyleOverride | null): Promise<void> {
+		return await invoke('cfg_nov_set_style_override', { bookId, over: over ?? null });
 	}
 }

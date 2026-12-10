@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
+import { Novel, StyleOverride } from '../api/novel'
 
 export type ReadingMode = 'paged' | 'scroll';
 export type PaperKind = 'default' | 'classic' | 'sepia' | 'parchment' | 'green' | 'darkgreen' | 'dark' | 'custom';
@@ -61,6 +62,11 @@ export const useStyleStore = defineStore('style', () => {
     // P2-1：纸张为 custom 时的自定义背景 / 字色
     const custom_bg = ref<string>('#20242b');
     const custom_fg = ref<string>('#cdd3de');
+    // P2-2：本书排版作用范围 —— 非空表示正在为该 book_id 编辑独立设置（编辑写入覆盖，
+    // 全局配置不动）；空表示全局模式。null 时 save() 写全局，非空时 save() 写覆盖。
+    const book_style_active = ref<string | null>(null);
+    // P2-2：进入本书模式时的全局快照，save() 时 diff 出真正被改动的字段
+    let global_snapshot: Record<string, unknown> = {};
     //渲染样式
     const style = ref({
         fontSize: font_size.value + 'px',
@@ -222,6 +228,30 @@ export const useStyleStore = defineStore('style', () => {
     }
 
     function save() {
+        if (book_style_active.value) {
+            // P2-2：本书模式 —— 与进入时的全局快照 diff，只把改过的字段写进覆盖，
+            // 未改字段保持 None 继续跟随全局默认
+            const snap = global_snapshot;
+            const over: StyleOverride = {};
+            const put = (k: string, v: unknown) => {
+                if (snap[k] !== v) (over as Record<string, unknown>)[k] = v;
+            };
+            put('font_size', font_size.value);
+            put('font_weight', font_weight.value);
+            put('line_height', line_height.value);
+            put('font_family', font_family.value);
+            put('reading_mode', reading_mode.value);
+            put('reading_width', reading_width.value);
+            put('page_margin', page_margin.value);
+            put('paper', paper.value);
+            put('paragraph_spacing', paragraph_spacing.value);
+            put('text_indent', text_indent.value);
+            put('text_align', text_align.value);
+            put('custom_bg', custom_bg.value);
+            put('custom_fg', custom_fg.value);
+            void Novel.set_style_override(book_style_active.value, over);
+            return;
+        }
         invoke("cfg_app_set_style", {
             style: {
                 font_size: font_size.value,
@@ -244,14 +274,105 @@ export const useStyleStore = defineStore('style', () => {
     // 排版项变化即时生效（含初始化）
     watch([reading_width, page_margin, paper, paragraph_spacing, text_indent, text_align, custom_bg, custom_fg], () => apply_page_vars(), { immediate: false });
 
+    // ---- P2-2：每书独立排版（作用范围切换 / 覆盖 merge / 全局恢复） ----
+
+    type StyleVals = {
+        font_size: number; font_weight: number; line_height: number; font_family: string;
+        reading_mode: ReadingMode; reading_width: number; page_margin: number; paper: PaperKind;
+        paragraph_spacing: number; text_indent: number; text_align: TextAlign;
+        custom_bg: string; custom_fg: string;
+    };
+
+    // 把可选字段应用到当前排版（None 字段跳过，保持现值）；不落盘
+    function apply_values(vals: StyleOverride) {
+        if (vals.font_size != null) font_size.value = vals.font_size;
+        if (vals.font_weight != null) font_weight.value = vals.font_weight;
+        if (vals.line_height != null) line_height.value = vals.line_height;
+        if (vals.font_family != null) font_family.value = vals.font_family;
+        if (vals.reading_mode != null) reading_mode.value = vals.reading_mode;
+        if (vals.reading_width != null) reading_width.value = vals.reading_width;
+        if (vals.page_margin != null) page_margin.value = vals.page_margin;
+        if (vals.paper != null) paper.value = vals.paper;
+        if (vals.paragraph_spacing != null) paragraph_spacing.value = vals.paragraph_spacing;
+        if (vals.text_indent != null) text_indent.value = vals.text_indent;
+        if (vals.text_align != null) text_align.value = vals.text_align;
+        if (vals.custom_bg != null) custom_bg.value = vals.custom_bg;
+        if (vals.custom_fg != null) custom_fg.value = vals.custom_fg;
+        render();
+        apply_page_vars();
+    }
+
+    // 从后端读取全局样式（不做任何持久化）
+    async function fetch_global(): Promise<StyleVals> {
+        const s = await invoke<app_style_payload>("cfg_app_get_style", {});
+        return {
+            font_size: s.font_size,
+            font_weight: s.font_weight,
+            line_height: s.line_height,
+            font_family: s.font_family,
+            reading_mode: s.reading_mode ?? 'paged',
+            reading_width: s.reading_width ?? 780,
+            page_margin: s.page_margin ?? 40,
+            paper: s.paper ?? 'default',
+            paragraph_spacing: s.paragraph_spacing ?? 7,
+            text_indent: s.text_indent ?? 20,
+            text_align: s.text_align ?? 'left',
+            custom_bg: s.custom_bg ?? '#20242b',
+            custom_fg: s.custom_fg ?? '#cdd3de',
+        };
+    }
+
+    type app_style_payload = {
+        font_size: number; font_weight: number; line_height: number; font_family: string;
+        reading_mode?: ReadingMode; reading_width?: number; page_margin?: number; paper?: PaperKind;
+        paragraph_spacing?: number; text_indent?: number; text_align?: TextAlign;
+        custom_bg?: string | null; custom_fg?: string | null;
+    };
+
+    // 打开书时调用：记录全局基线；若该书有覆盖则 merge 应用并进入本书模式
+    async function enter_book_style(book_id: string, over: StyleOverride | null) {
+        global_snapshot = { ...(await fetch_global()) };
+        if (over) {
+            book_style_active.value = book_id;
+            apply_values(over);
+        } else {
+            book_style_active.value = null;
+        }
+    }
+
+    // 抽屉内切换「本书独立排版」：开 —— 以全局为基线开始记覆盖；关 —— 回退到全局值（覆盖保留）
+    async function set_book_mode(on: boolean, book_id: string) {
+        if (on) {
+            global_snapshot = { ...(await fetch_global()) };
+            book_style_active.value = book_id;
+        } else {
+            book_style_active.value = null;
+            await reload_global();
+        }
+    }
+
+    // 关书 / 清除覆盖后：从后端恢复全局排版（不写盘）
+    async function reload_global() {
+        apply_values(await fetch_global());
+    }
+
+    // 清除本书覆盖：后端置空 + 回退全局
+    async function clear_book_style(book_id: string) {
+        await Novel.set_style_override(book_id, null);
+        book_style_active.value = null;
+        await reload_global();
+    }
+
     return {
         font_family, font_size, font_weight, line_height, reading_mode,
         reading_width, page_margin, paper,
         paragraph_spacing, text_indent, text_align,
         custom_bg, custom_fg,
+        book_style_active,
         style, set, set_reading_mode, set_font_size, set_font_family, set_font_weight,
         set_line_height, set_reading_width, set_page_margin, set_paper,
         set_paragraph_spacing, set_text_indent, set_text_align, set_custom_colors,
+        enter_book_style, set_book_mode, reload_global, clear_book_style,
         apply_page_vars, save
     }
 })

@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { onBeforeMount, ref, watch } from 'vue';
+import { computed, onBeforeMount, ref, watch } from 'vue';
 import { useStyleStore, PAPER_OPTIONS, PaperKind, TextAlign } from '../../store/style';
 import { useLayoutStore } from '../../store/layout';
-import { useNovelStore } from '../../store/novel';import { ElInputNumber, ElSelect, ElOption, ElSlider, ElSwitch, ElIcon, ElColorPicker } from 'element-plus';
+import { useNovelStore } from '../../store/novel';
+import { Novel } from '../../api/novel';
+import { ElInputNumber, ElSelect, ElOption, ElSlider, ElSwitch, ElIcon, ElColorPicker, ElMessage } from 'element-plus';
 import { Close } from '@element-plus/icons-vue';
 
 const style_store = useStyleStore();
@@ -32,10 +34,79 @@ const paper = ref<PaperKind>('default');
 // P2-1：纸张为 custom 时的自定义背景 / 字色
 const custom_bg = ref('#20242b');
 const custom_fg = ref('#cdd3de');
-// P1-1：段距 / 首行缩进 / 对齐（0.1em 为单位的展示换算在模板层做）
+// P2-1：段距 / 首行缩进 / 对齐（0.1em 为单位的展示换算在模板层做）
 const paragraph_spacing = ref(7);
 const text_indent = ref(20);
 const text_align = ref<TextAlign>('left');
+// P2-2：本书独立排版开关（仅打开书后可用）
+const book_mode = computed({
+	get: () => !!novel_store.isopen && !!style_store.book_style_active,
+	set: (on: boolean) => {
+		if (!novel_store.isopen) return;
+		void style_store.set_book_mode(on, novel_store.book_id);
+	},
+});
+// P2-2：当前书籍是否存在已保存的独立设置（决定「清除」按钮显隐）
+const has_book_override = ref(false);
+
+// 打开书 / 切书 / 关书时同步「清除」按钮状态
+watch(
+	() => [novel_store.isopen, novel_store.book_id] as const,
+	async ([open, book_id]) => {
+		if (!open || !book_id) {
+			has_book_override.value = false;
+			return;
+		}
+		try {
+			has_book_override.value = !!(await Novel.get_style_override(book_id));
+		} catch {
+			has_book_override.value = false;
+		}
+	},
+	{ immediate: true },
+);
+
+async function clear_book_override() {
+	if (!novel_store.isopen) return;
+	await style_store.clear_book_style(novel_store.book_id);
+	has_book_override.value = false;
+	ElMessage.success('已恢复跟随全局排版');
+}
+
+// P2-2：store 值被外部改变（开书应用覆盖 / 清除覆盖 / 关书回退全局）时，
+// 反向同步抽屉控件。仅当值确实不同才回写，避免与下方 watch 形成回环。
+watch(
+	() => [
+		style_store.font_size,
+		style_store.font_weight,
+		style_store.line_height,
+		style_store.font_family,
+		style_store.reading_mode,
+		style_store.reading_width,
+		style_store.page_margin,
+		style_store.paper,
+		style_store.paragraph_spacing,
+		style_store.text_indent,
+		style_store.text_align,
+		style_store.custom_bg,
+		style_store.custom_fg,
+	],
+	([fs, fw, lh, ff, rm, rw, pm, pp, ps, ti, ta, cb, cf]) => {
+		if (fs !== font_size.value) font_size.value = fs as number;
+		if (fw !== font_weight.value) font_weight.value = fw as number;
+		if (lh !== line_height.value) line_height.value = lh as number;
+		if (ff !== font_family.value) font_family.value = ff as string;
+		if (rm !== reading_mode.value) reading_mode.value = rm as 'paged' | 'scroll';
+		if (rw !== reading_width.value) reading_width.value = rw as number;
+		if (pm !== page_margin.value) page_margin.value = pm as number;
+		if (pp !== paper.value) paper.value = pp as PaperKind;
+		if (ps !== paragraph_spacing.value) paragraph_spacing.value = ps as number;
+		if (ti !== text_indent.value) text_indent.value = ti as number;
+		if (ta !== text_align.value) text_align.value = ta as TextAlign;
+		if (cb !== custom_bg.value) custom_bg.value = cb as string;
+		if (cf !== custom_fg.value) custom_fg.value = cf as string;
+	},
+);
 // P2-7 自动阅读占位开关（当前版本不可用，仅预留入口）
 const auto_read = ref(false);
 // P1-6：鼠标交互配置（layout store 本地持久化）
@@ -128,6 +199,17 @@ function close() {
 			</button>
 		</div>
 		<div class="set_list">
+			<!-- P2-2：排版作用范围（全局 / 本书独立） -->
+			<div class="set_card" v-if="novel_store.isopen">
+				<div class="label auto-row">
+					<span>本书独立排版</span>
+					<el-switch v-model="book_mode" size="small" />
+				</div>
+				<div class="hint">
+					{{ book_mode ? '当前编辑仅对本书生效，全局默认不变' : '当前编辑写入全局默认排版' }}
+				</div>
+				<button v-if="has_book_override" class="enc-btn" @click="clear_book_override">清除本书设置，恢复跟随全局</button>
+			</div>
 			<div class="set_card">
 				<div class="label">字体大小</div>
 				<el-input-number v-model="font_size" :min="10" :max="25" size="small" />

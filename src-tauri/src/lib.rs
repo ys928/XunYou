@@ -33,6 +33,8 @@ pub fn run() {
             config::backup::cfg_backup_import,
             config::style::cfg_app_get_style,
             config::style::cfg_app_set_style,
+            config::style::cfg_nov_get_style_override,
+            config::style::cfg_nov_set_style_override,
             novel::novel_open_txt,
             novel::novel_preview_encodings,
             novel::novel_get_chapter,

@@ -3,6 +3,7 @@ import { computed, reactive, Ref, ref, nextTick } from 'vue';
 import { Bookmark, BookFormat, CataItem, EncodingPreview, encoding_display_name, Novel } from '../api/novel';
 import { invoke } from '@tauri-apps/api/core';
 import { useShowStore } from './show';
+import { useStyleStore } from './style';
 import { ElMessage } from 'element-plus';
 import * as dialog from '@tauri-apps/plugin-dialog';
 import * as fs from '@tauri-apps/plugin-fs';
@@ -17,6 +18,7 @@ type Chapter = {
 
 export const useNovelStore = defineStore('novel', () => {
 	const show_store = useShowStore();
+	const style_store = useStyleStore();
 
 	// 当前是否已经打开小说
 	const isopen = ref(false);
@@ -159,6 +161,13 @@ export const useNovelStore = defineStore('novel', () => {
 		bookmark.value = meta.bookmarks;
 		chapter_line_counts.value = meta.chapter_line_counts ?? [];
 		isopen.value = true;
+		// P2-2：应用本书独立排版（与全局默认 merge；无覆盖则保持全局编辑模式）
+		try {
+			const over = await Novel.get_style_override(meta.book_id);
+			await style_store.enter_book_style(meta.book_id, over);
+		} catch {
+			// 读取失败不阻塞开书
+		}
 		await nextTick();
 		await call_jump_fun(cur_ch_idx.value, cur_line_idx.value);
 		show_store.set_loading(false);
@@ -233,6 +242,13 @@ export const useNovelStore = defineStore('novel', () => {
 
 			show_store.set_prompt(false);
 			isopen.value = true;
+			// P2-2：应用本书独立排版（与全局默认 merge；无覆盖则保持全局编辑模式）
+			try {
+				const over = await Novel.get_style_override(ret.book_id);
+				await style_store.enter_book_style(ret.book_id, over);
+			} catch {
+				// 读取失败不阻塞开书
+			}
 			set_pager_state({
 				chapterPage: start_ch + 1,
 				chapterPageCount: 1,
@@ -299,6 +315,13 @@ export const useNovelStore = defineStore('novel', () => {
 		remaining_pages.value = 0;
 		book_page.value = 0;
 		book_pages.value = 0;
+		// P2-2：关书后回退到全局排版
+		book_style_reset();
+	}
+
+	function book_style_reset() {
+		style_store.book_style_active = null;
+		void style_store.reload_global().catch(() => {});
 	}
 
 	function set_pager_state(state: {
