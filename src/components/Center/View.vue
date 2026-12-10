@@ -172,6 +172,15 @@ watch(
 	{ deep: true },
 );
 
+// M5：阅读区宽度 / 页边距变化影响分页容量，即时重建
+watch(
+	() => [style_store.reading_width, style_store.page_margin],
+	() => {
+		if (!novel_store.isopen) return;
+		scheduleRebuild(frontView.value.page.startLine ?? novel_store.cur_line_idx);
+	},
+);
+
 watch(
 	() => novel_store.isopen,
 	(open) => {
@@ -767,9 +776,9 @@ async function onPositiveClick() {
 
 .book {
 	position: relative;
-	flex: 0 1 780px;
-	width: min(780px, calc(100% - 56px));
-	max-width: 780px;
+	flex: 0 1 var(--reading-w, 780px);
+	width: min(var(--reading-w, 780px), calc(100% - 56px));
+	max-width: var(--reading-w, 780px);
 	height: 100%;
 	min-height: 0;
 	overflow: hidden;
@@ -892,7 +901,7 @@ async function onPositiveClick() {
 	flex: 1;
 	min-height: 0;
 	overflow: hidden;
-	padding: 6px 32px 8px;
+	padding: 6px var(--reading-pad, 32px) 8px;
 }
 
 .running-foot {
@@ -925,7 +934,7 @@ async function onPositiveClick() {
 .pager-measure {
 	:deep(.title) {
 		font-size: 20px;
-		color: var(--text-c3);
+		color: var(--page-fg, var(--text-c3));
 		text-align: center;
 		margin: 8px 0 28px;
 		user-select: none;
@@ -936,7 +945,7 @@ async function onPositiveClick() {
 
 	:deep(.line) {
 		word-break: break-all;
-		color: var(--text-c3);
+		color: var(--page-fg, var(--text-c3));
 		user-select: text;
 		font-family: inherit;
 		font-weight: inherit;
@@ -972,7 +981,7 @@ async function onPositiveClick() {
 		margin: 1.2em 0 0.6em;
 		text-align: center;
 		font-weight: inherit;
-		color: var(--text-c3);
+		color: var(--page-fg, var(--text-c3));
 	}
 
 	:deep(img) {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeMount, ref, watch } from 'vue';
-import { useStyleStore } from '../../store/style';
-import { ElInputNumber, ElSelect, ElOption } from 'element-plus';
+import { useStyleStore, PAPER_OPTIONS, PaperKind } from '../../store/style';
+import { ElInputNumber, ElSelect, ElOption, ElSlider } from 'element-plus';
 
 const style_store = useStyleStore();
 
@@ -17,6 +17,9 @@ const font_weight = ref(0);
 const line_height = ref(0);
 const font_family = ref('');
 const reading_mode = ref<'paged' | 'scroll'>('paged');
+const reading_width = ref(780);
+const page_margin = ref(40);
+const paper = ref<PaperKind>('default');
 
 watch(reading_mode, (mode) => {
 	style_store.set_reading_mode(mode);
@@ -38,6 +41,15 @@ watch(font_family, () => {
 	style_store.set_font_family(font_family.value);
 	style_store.save();
 });
+watch(reading_width, () => {
+	style_store.set_reading_width(reading_width.value);
+});
+watch(page_margin, () => {
+	style_store.set_page_margin(page_margin.value);
+});
+watch(paper, () => {
+	style_store.set_paper(paper.value);
+});
 
 onBeforeMount(() => {
 	font_size.value = style_store.font_size;
@@ -45,6 +57,9 @@ onBeforeMount(() => {
 	font_weight.value = style_store.font_weight;
 	line_height.value = style_store.line_height;
 	reading_mode.value = style_store.reading_mode;
+	reading_width.value = style_store.reading_width;
+	page_margin.value = style_store.page_margin;
+	paper.value = style_store.paper;
 });
 </script>
 
@@ -76,6 +91,20 @@ onBeforeMount(() => {
 				<el-select v-model="font_family" placeholder="选择字体" size="small">
 					<el-option v-for="item in fonts" :key="item.value" :label="item.label" :value="item.value" />
 				</el-select>
+			</div>
+			<div class="set_card">
+				<div class="label">纸张背景</div>
+				<el-select v-model="paper" placeholder="选择纸张" size="small">
+					<el-option v-for="item in PAPER_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
+				</el-select>
+			</div>
+			<div class="set_card">
+				<div class="label">阅读区宽度（{{ reading_width }}px）</div>
+				<el-slider v-model="reading_width" :min="520" :max="1200" :step="20" />
+			</div>
+			<div class="set_card">
+				<div class="label">页边距（{{ page_margin }}px）</div>
+				<el-slider v-model="page_margin" :min="8" :max="96" :step="4" />
 			</div>
 		</div>
 	</div>

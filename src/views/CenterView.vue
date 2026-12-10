@@ -2,6 +2,7 @@
 import View from '../components/Center/View.vue';
 import EpubView from '../components/Center/EpubView.vue';
 import TxtScrollView from '../components/Center/TxtScrollView.vue';
+import ReadingSettings from '../components/Center/ReadingSettings.vue';
 import ShowInfo from '../components/Center/ShowInfo.vue';
 import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { event } from '@tauri-apps/api';
@@ -36,6 +37,10 @@ const reader_kind = computed(() => {
 // 放在 CenterView 以免阅读组件按格式切换时丢失监听
 async function on_document_keydown(e: KeyboardEvent) {
 	if (isTypingTarget(e.target)) return;
+	if (e.key === 'Escape' && show_store.immersive) {
+		show_store.set_immersive(false);
+		return;
+	}
 	if (e.ctrlKey && e.key === 'o') {
 		const selected = await dialog.open({
 			multiple: false,
@@ -85,6 +90,18 @@ function isTypingTarget(target: EventTarget | null): boolean {
 	return !!target.closest('input, textarea, .el-dialog, .el-message-box, [contenteditable="true"]');
 }
 
+// M5 沉浸式：单击阅读区切换顶栏 / 侧栏 / 状态栏；Esc 退出
+// 忽略交互元素（翻页热区 / 右键菜单 / 排版浮层 / 输入控件）与文本选择时的点击
+function on_center_click(e: MouseEvent) {
+	const target = e.target instanceof HTMLElement ? e.target : null;
+	if (!target) return;
+	if (target.closest('.turn-zone, .ctx-menu, .reading-settings, .el-dialog, .el-message-box, button, a, input, textarea')) {
+		return;
+	}
+	if (window.getSelection()?.toString()) return;
+	show_store.toggle_immersive();
+}
+
 onMounted(async () => {
 	div_center_panel.value.addEventListener('mouseenter', () => {
 		if (cursor_store.need_change) {
@@ -111,13 +128,14 @@ onUnmounted(() => {
 </script>
 
 <template>
-	<div class="CenterView" ref="div_center_panel" v-loading="show_store.show_loading">
+	<div class="CenterView" ref="div_center_panel" v-loading="show_store.show_loading" @click="on_center_click">
 		<div class="reader-stage">
 			<TxtScrollView v-if="reader_kind === 'txt-scroll'" />
 			<EpubView v-else-if="reader_kind === 'epub-scroll'" />
 			<View v-else />
 		</div>
 		<ShowInfo v-show="show_store.show_prompt" />
+		<ReadingSettings />
 	</div>
 </template>
 

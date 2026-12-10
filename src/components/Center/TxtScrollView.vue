@@ -311,9 +311,9 @@ function on_negative_click() {
 }
 
 .txt-page {
-	max-width: 780px;
+	max-width: var(--reading-w, 780px);
 	margin: 0 auto;
-	padding: 24px 40px 64px;
+	padding: 24px var(--reading-pad, 40px) 64px;
 }
 
 .txt-chapter-title {
@@ -329,7 +329,7 @@ function on_negative_click() {
 }
 
 .txt-content {
-	color: var(--text-c3);
+	color: var(--page-fg, var(--text-c3));
 
 	.line {
 		word-break: break-all;

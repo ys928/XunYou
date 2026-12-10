@@ -316,9 +316,9 @@ function on_negative_click() {
 }
 
 .epub-page {
-	max-width: 780px;
+	max-width: var(--reading-w, 780px);
 	margin: 0 auto;
-	padding: 24px 40px 64px;
+	padding: 24px var(--reading-pad, 40px) 64px;
 }
 
 .epub-chapter-title {
@@ -334,7 +334,7 @@ function on_negative_click() {
 }
 
 .epub-content {
-	color: var(--text-c3);
+	color: var(--page-fg, var(--text-c3));
 
 	// 章节为消毒后的 HTML，统一按阅读器排版覆盖出版样式
 	:deep(p) {
@@ -352,7 +352,7 @@ function on_negative_click() {
 		margin: 1.2em 0 0.6em;
 		text-align: center;
 		font-weight: inherit;
-		color: var(--text-c3);
+		color: var(--page-fg, var(--text-c3));
 	}
 
 	:deep(img) {

@@ -34,6 +34,7 @@ html.light {
     --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
     --font-ui: "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
     --page-bg: #ffffff;
+    --page-fg: var(--text-c3);
     --page-edge: transparent;
 }
 
@@ -72,6 +73,7 @@ html.dark {
     --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
     --font-ui: "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
     --page-bg: #1a1a1a;
+    --page-fg: var(--text-c3);
     --page-edge: transparent;
 }
 
