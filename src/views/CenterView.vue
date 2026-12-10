@@ -2,7 +2,6 @@
 import View from '../components/Center/View.vue';
 import EpubView from '../components/Center/EpubView.vue';
 import TxtScrollView from '../components/Center/TxtScrollView.vue';
-import ReadingSettings from '../components/Center/ReadingSettings.vue';
 import ShowInfo from '../components/Center/ShowInfo.vue';
 import { computed, ref, onMounted, onUnmounted } from 'vue';
 import { event } from '@tauri-apps/api';
@@ -99,11 +98,11 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 // M5 沉浸式：单击阅读区切换顶栏 / 侧栏 / 状态栏；Esc 退出
-// 忽略交互元素（翻页热区 / 右键菜单 / 排版浮层 / 输入控件）与文本选择时的点击
+// 忽略交互元素（翻页热区 / 右键菜单 / 输入控件）与文本选择时的点击
 function on_center_click(e: MouseEvent) {
 	const target = e.target instanceof HTMLElement ? e.target : null;
 	if (!target) return;
-	if (target.closest('.turn-zone, .ctx-menu, .reading-settings, .el-dialog, .el-message-box, button, a, input, textarea')) {
+	if (target.closest('.turn-zone, .ctx-menu, .el-dialog, .el-message-box, button, a, input, textarea')) {
 		return;
 	}
 	if (window.getSelection()?.toString()) return;
@@ -147,12 +146,15 @@ onUnmounted(() => {
 <template>
 	<div class="CenterView" ref="div_center_panel" v-loading="show_store.show_loading" @click="on_center_click">
 		<div class="reader-stage">
-			<TxtScrollView v-if="reader_kind === 'txt-scroll'" />
-			<EpubView v-else-if="reader_kind === 'epub-scroll'" />
-			<View v-else />
+			<!-- P0-5：正文列居中且宽度受控（--reading-w + 页边距），
+			     应用背景与阅读纸张背景分区呈现 -->
+			<div class="reader-column">
+				<TxtScrollView v-if="reader_kind === 'txt-scroll'" />
+				<EpubView v-else-if="reader_kind === 'epub-scroll'" />
+				<View v-else />
+			</div>
 		</div>
 		<ShowInfo v-show="show_store.show_prompt" />
-		<ReadingSettings />
 	</div>
 </template>
 
@@ -162,11 +164,20 @@ onUnmounted(() => {
 	flex: 1;
 	min-width: 0;
 	height: 100%;
-	background: var(--page-bg);
+	background: var(--base-bgc1);
 
 	.reader-stage {
 		height: 100%;
-		padding: 0;
+		display: flex;
+		justify-content: center;
+	}
+
+	.reader-column {
+		height: 100%;
+		width: min(100%, calc(var(--reading-w, 780px) + 2 * var(--reading-pad, 40px)));
+		min-width: 0;
+		background: var(--page-bg);
+		box-shadow: var(--shadow-sm);
 	}
 }
 </style>

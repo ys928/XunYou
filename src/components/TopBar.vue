@@ -6,7 +6,7 @@ import { useNovelStore } from "../store/novel";
 import { useCursorStore } from "../store/cursor";
 import { useLayoutStore } from "../store/layout";
 import { Novel, LibraryRecord } from "../api/novel";
-import { Sunny, Moon, Reading } from "@element-plus/icons-vue"
+import { Sunny, Moon, Reading, Setting } from "@element-plus/icons-vue"
 import { ElMessage, ElSwitch, ElIcon } from 'element-plus'
 
 const appWindow = getCurrentWebviewWindow()
@@ -163,6 +163,14 @@ function change_theme() {
             <span v-else class="placeholder">静读一页书</span>
         </div>
         <div class="app_opt">
+            <button
+                class="opt-icon-btn"
+                :class="{ active: layout_store.settingsOpen }"
+                title="阅读设置"
+                @click="layout_store.toggle_settings()"
+            >
+                <el-icon size="16"><Setting /></el-icon>
+            </button>
             <el-switch
                 v-model="style_mode"
                 @change="change_theme"
@@ -303,6 +311,26 @@ function change_theme() {
         align-items: center;
         justify-content: flex-end;
         gap: 8px;
+
+        .opt-icon-btn {
+            width: 28px;
+            height: 28px;
+            border: none;
+            border-radius: var(--radius-sm);
+            background: transparent;
+            color: var(--text-color1);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background-color 0.18s var(--ease), color 0.18s var(--ease);
+
+            &:hover,
+            &.active {
+                background: var(--hover-color);
+                color: var(--text-color);
+            }
+        }
 
         .theme-switch {
             --el-switch-on-color: #2a313b;
