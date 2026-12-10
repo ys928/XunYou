@@ -33,9 +33,12 @@ export const useLibraryStore = defineStore('library', () => {
         } catch { /* ignore */ }
     });
 
+    // P2-4：书架标签筛选（会话内状态，不持久化；空串 = 全部）
+    const filterTag = ref('');
+
     function bump() {
         version.value += 1;
     }
 
-    return { version, viewMode, sort, bump };
+    return { version, viewMode, sort, filterTag, bump };
 })

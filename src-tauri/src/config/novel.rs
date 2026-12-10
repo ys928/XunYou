@@ -62,6 +62,9 @@ pub struct NovelInfo {
     /// P2-3：最近一次阅读的 Unix 时间戳（秒）；书架「最近阅读」排序用
     #[serde(default)]
     pub last_read_at: Option<u64>,
+    /// P2-4：分类标签（一本书可挂多个标签，同一标签可挂在多本书上 —— 多对多）
+    #[serde(default)]
+    pub tags: Vec<String>,
     pub bookmarks: Vec<Bookmark>,
     pub record: Progress,
     /// 阅读进度百分比（0-100，M6 书库展示）；未读过为 None
@@ -136,6 +139,7 @@ pub fn add_nov_record(path: &str, encoding: Option<&str>) -> String {
             author: None,
             cover_path: None,
             last_read_at: None,
+            tags: Vec::new(),
             bookmarks: Vec::new(),
             record: Progress::default(),
             progress_pct: None,
@@ -177,6 +181,7 @@ pub fn add_nov_records(paths: &[String]) -> Vec<NovelInfo> {
                 author: None,
                 cover_path: None,
                 last_read_at: None,
+                tags: Vec::new(),
                 bookmarks: Vec::new(),
                 record: Progress::default(),
                 progress_pct: None,
@@ -332,6 +337,40 @@ pub fn del_nov_bookmark(book_id: &str, id: &str) {
             }
         }
     });
+}
+
+/// P2-4：覆盖某本书的标签集合（多对多：同一标签可挂多本书）。空标签与重复项被过滤。
+#[tauri::command(async)]
+pub fn cfg_nov_set_tags(book_id: String, tags: Vec<String>) {
+    let mut clean: Vec<String> = Vec::new();
+    for t in tags {
+        let t = t.trim().to_string();
+        if !t.is_empty() && !clean.contains(&t) {
+            clean.push(t);
+        }
+    }
+    clean.sort();
+    with_config(|cfg| {
+        if let Some(rec) = cfg.record.iter_mut().find(|r| r.book_id == book_id) {
+            rec.tags = clean;
+        }
+    });
+}
+
+/// P2-4：书库中所有出现过的标签（去重排序，供筛选 chips 与打标弹窗使用）
+#[tauri::command(async)]
+pub fn cfg_nov_all_tags() -> Vec<String> {
+    let cfg = get_config();
+    let mut tags: Vec<String> = Vec::new();
+    for rec in &cfg.record {
+        for t in &rec.tags {
+            if !tags.contains(t) {
+                tags.push(t.clone());
+            }
+        }
+    }
+    tags.sort();
+    tags
 }
 
 /// 按路径查找已有记录的 `book_id`（打开文件时用）

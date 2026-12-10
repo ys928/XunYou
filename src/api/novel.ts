@@ -75,6 +75,7 @@ export type LibraryRecord = {
 	author?: string | null;
 	cover_path?: string | null;
 	last_read_at?: number | null;
+	tags?: string[];
 };
 
 export type NovelMeta = {
@@ -199,6 +200,16 @@ export class Novel {
 	/// P2-3：读取封面（data URL）；无封面返回 null
 	static async get_cover(bookId: string): Promise<string | null> {
 		return await invoke<string | null>('cfg_nov_get_cover', { bookId });
+	}
+
+	/// P2-4：覆盖某本书的标签集合
+	static async set_tags(bookId: string, tags: string[]): Promise<void> {
+		return await invoke('cfg_nov_set_tags', { bookId, tags });
+	}
+
+	/// P2-4：书库中所有出现过的标签（去重排序）
+	static async all_tags(): Promise<string[]> {
+		return await invoke<string[]>('cfg_nov_all_tags');
 	}
 
 	/// 重定位：把记录指向新路径，保留进度与书签（M7）

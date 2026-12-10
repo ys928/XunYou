@@ -4,7 +4,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, Ref, ref, watch }
 import { useNovelStore } from '../../store/novel';
 import { useLibraryStore } from '../../store/library';
 import { Novel, LibraryRecord } from '../../api/novel';
-import { ElScrollbar, ElInput, ElMessage } from 'element-plus';
+import { ElScrollbar, ElInput, ElMessage, ElDialog, ElButton } from 'element-plus';
 import * as dialog from '@tauri-apps/plugin-dialog';
 
 const novel_store = useNovelStore();
@@ -30,10 +30,15 @@ let cur_item: LibraryRecord | null = null;
 const view_mode = computed(() => library_store.viewMode);
 const sort_kind = computed(() => library_store.sort);
 
-// 展示列表 = 搜索过滤 + 排序（P2-3：最近阅读 / 书名 / 进度）
+// 展示列表 = 标签筛选 + 搜索过滤 + 排序（P2-3：最近阅读 / 书名 / 进度）
 const visible_records = computed(() => {
+    let list = [...records_novel];
+    // P2-4：标签筛选
+    if (library_store.filterTag) {
+        list = list.filter((e) => (e.tags ?? []).includes(library_store.filterTag));
+    }
     const kw = search_input.value.trim();
-    const list = kw ? records_novel.filter((e) => e.name.includes(kw)) : [...records_novel];
+    if (kw) list = list.filter((e) => e.name.includes(kw));
     const s = sort_kind.value;
     return list.sort((a, b) => {
         if (s === 'title') return a.name.localeCompare(b.name, 'zh-Hans-CN');
@@ -84,6 +89,61 @@ function cover_style(item: LibraryRecord) {
     return { background: `linear-gradient(150deg, ${from}, ${to})` };
 }
 
+// ---- P2-4：标签（多对多）管理与筛选 ----
+const all_tags = ref<string[]>([]);
+const filter_tag = computed(() => library_store.filterTag);
+const tag_dialog = reactive({
+    visible: false,
+    book_id: '',
+    book_name: '',
+    selected: [] as string[],
+    new_tag: '',
+});
+
+async function refresh_all_tags() {
+    try {
+        all_tags.value = await Novel.all_tags();
+    } catch {
+        all_tags.value = [];
+    }
+}
+
+function open_tag_dialog(item: LibraryRecord) {
+    tag_dialog.book_id = item.book_id;
+    tag_dialog.book_name = item.name;
+    tag_dialog.selected = [...(item.tags ?? [])];
+    tag_dialog.new_tag = '';
+    tag_dialog.visible = true;
+}
+
+function toggle_tag(tag: string) {
+    const i = tag_dialog.selected.indexOf(tag);
+    if (i === -1) tag_dialog.selected.push(tag);
+    else tag_dialog.selected.splice(i, 1);
+}
+
+// 新建标签并直接勾选到当前书
+function add_new_tag() {
+    const t = tag_dialog.new_tag.trim();
+    if (!t) return;
+    if (!all_tags.value.includes(t)) all_tags.value.push(t);
+    all_tags.value.sort();
+    if (!tag_dialog.selected.includes(t)) tag_dialog.selected.push(t);
+    tag_dialog.new_tag = '';
+}
+
+async function save_tags() {
+    try {
+        await Novel.set_tags(tag_dialog.book_id, tag_dialog.selected);
+        const rec = records_novel.find((r) => r.book_id === tag_dialog.book_id);
+        if (rec) rec.tags = [...tag_dialog.selected].sort();
+        tag_dialog.visible = false;
+        await refresh_all_tags();
+    } catch (e) {
+        await dialog.message(String(e), { title: '保存标签失败', kind: 'error' });
+    }
+}
+
 function on_document_click(e: MouseEvent) {
     if (dev_menu.value !== undefined && dev_menu.value !== null && !dev_menu.value.contains(e.target)) {
         is_show_menu.value = false;
@@ -122,6 +182,7 @@ async function refresh_records() {
     const record: Array<LibraryRecord> = await Novel.check_missing();
     records_novel.length = 0;
     records_novel.push(...record);
+    void refresh_all_tags();
 }
 
 // M6：多选导入 TXT / EPUB，一次加入书库（不自动打开）
@@ -219,6 +280,15 @@ function relocate_record() {
     cur_item = null;
     void relocate(target);
 }
+
+// 右键菜单：设置标签
+function open_tag_from_menu() {
+    if (!cur_item) return;
+    const target = cur_item;
+    is_show_menu.value = false;
+    cur_item = null;
+    open_tag_dialog(target);
+}
 </script>
 
 <template>
@@ -248,6 +318,17 @@ function relocate_record() {
                 </button>
             </div>
         </div>
+        <!-- P2-4：标签筛选 chips（书架） -->
+        <div v-if="variant === 'shelf' && all_tags.length > 0" class="tag-filter">
+            <button class="tag-chip" :class="{ on: filter_tag === '' }" @click="library_store.filterTag = ''">全部</button>
+            <button
+                v-for="t in all_tags"
+                :key="t"
+                class="tag-chip"
+                :class="{ on: filter_tag === t }"
+                @click="library_store.filterTag = filter_tag === t ? '' : t"
+            >{{ t }}</button>
+        </div>
         <div class="panel-list">
             <el-scrollbar>
                 <!-- P2-3：网格视图（封面 + 作者 + 进度） -->
@@ -272,6 +353,9 @@ function relocate_record() {
                         </div>
                         <div class="g-name">{{ item.name }}</div>
                         <div class="g-author">{{ item.author || '佚名' }}</div>
+                        <div v-if="(item.tags ?? []).length" class="g-tags">
+                            <span v-for="t in item.tags!.slice(0, 2)" :key="t" class="mini-tag">{{ t }}</span>
+                        </div>
                         <div v-if="item.progress_pct != null && item.progress_pct > 0" class="item-progress">
                             <div class="bar"><div class="fill" :style="{ width: item.progress_pct + '%' }" /></div>
                             <span class="pct">{{ item.progress_pct }}%</span>
@@ -297,6 +381,9 @@ function relocate_record() {
                             <span v-if="item.path_missing" class="missing-badge">文件丢失</span>
                         </div>
                         <div v-if="variant === 'shelf' && item.author" class="item-author">{{ item.author }}</div>
+                        <div v-if="variant === 'shelf' && (item.tags ?? []).length" class="item-tags">
+                            <span v-for="t in item.tags!.slice(0, 3)" :key="t" class="mini-tag">{{ t }}</span>
+                        </div>
                         <div v-if="item.progress_pct != null && item.progress_pct > 0" class="item-progress">
                             <div class="bar">
                                 <div class="fill" :style="{ width: item.progress_pct + '%' }" />
@@ -312,8 +399,36 @@ function relocate_record() {
         </div>
         <div class="ctx-menu" ref="dev_menu" v-show="is_show_menu">
             <div class="item" @click="relocate_record">重新定位</div>
+            <!-- P2-4：标签管理入口 -->
+            <div class="item" @click="open_tag_from_menu">设置标签…</div>
             <div class="item" @click="del_record">删除记录</div>
         </div>
+        <!-- P2-4：标签编辑弹窗（多选已有标签 + 新建标签） -->
+        <el-dialog v-model="tag_dialog.visible" width="320" class="tag-dialog">
+            <template #header>
+                <div>设置标签 · {{ tag_dialog.book_name }}</div>
+            </template>
+            <div class="tag-pool">
+                <button
+                    v-for="t in all_tags"
+                    :key="t"
+                    class="tag-chip"
+                    :class="{ on: tag_dialog.selected.includes(t) }"
+                    @click="toggle_tag(t)"
+                >{{ t }}</button>
+                <span v-if="all_tags.length === 0" class="tag-empty">暂无标签，可在下方新建</span>
+            </div>
+            <div class="tag-new-row">
+                <el-input v-model="tag_dialog.new_tag" size="small" placeholder="新标签名" maxlength="12" @keyup.enter="add_new_tag" />
+                <el-button size="small" @click="add_new_tag">添加</el-button>
+            </div>
+            <template #footer>
+                <div class="dialog-footer">
+                    <el-button @click="tag_dialog.visible = false">取消</el-button>
+                    <el-button type="primary" @click="save_tags">保存</el-button>
+                </div>
+            </template>
+        </el-dialog>
     </div>
 </template>
 
@@ -387,6 +502,74 @@ function relocate_record() {
                 }
             }
         }
+    }
+
+    // P2-4：标签筛选 chips 与标签徽标
+    .tag-filter {
+        flex-shrink: 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 0 12px 10px;
+    }
+
+    .tag-chip {
+        padding: 2px 10px;
+        border: 1px solid var(--border-color);
+        border-radius: 999px;
+        background: var(--surface-raised);
+        color: var(--text-color1);
+        font-size: 11px;
+        cursor: pointer;
+        transition: background-color 0.15s var(--ease), color 0.15s var(--ease), border-color 0.15s var(--ease);
+
+        &:hover {
+            color: var(--text-color);
+        }
+
+        &.on {
+            background: var(--accent-soft);
+            border-color: color-mix(in srgb, var(--accent) 55%, var(--border-color));
+            color: var(--accent-strong);
+        }
+    }
+
+    .mini-tag {
+        display: inline-block;
+        padding: 0 6px;
+        border-radius: 999px;
+        background: var(--accent-soft);
+        color: var(--accent-strong);
+        font-size: 9px;
+        line-height: 16px;
+        white-space: nowrap;
+    }
+
+    .item-tags,
+    .g-tags {
+        display: flex;
+        gap: 4px;
+        margin-top: 3px;
+        overflow: hidden;
+    }
+
+    // P2-4：标签编辑弹窗
+    .tag-pool {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 10px;
+
+        .tag-empty {
+            font-size: 11px;
+            color: var(--text-color1);
+        }
+    }
+
+    .tag-new-row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
     }
 
     .panel-item {
