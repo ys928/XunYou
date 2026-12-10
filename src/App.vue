@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import TopBar from './components/TopBar.vue';
-import Statusbar from './components/Statusbar.vue';
+import ReaderControls from './components/ReaderControls.vue';
 import EncodingPicker from './components/EncodingPicker.vue';
 import SettingsDrawer from './components/RightSidebar/SettingsDrawer.vue';
 import { onBeforeMount, onMounted, onUnmounted } from 'vue';
@@ -74,7 +74,7 @@ onUnmounted(() => {
       </router-view>
       <SettingsDrawer v-show="!layout_store.focusMode" />
     </div>
-    <Statusbar v-show="!layout_store.focusMode" />
+    <ReaderControls v-show="!layout_store.focusMode" />
     <EncodingPicker />
   </div>
 </template>

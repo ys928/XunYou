@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { reactive, Ref, ref, nextTick } from 'vue';
+import { computed, reactive, Ref, ref, nextTick } from 'vue';
 import { Bookmark, BookFormat, CataItem, EncodingPreview, encoding_display_name, Novel } from '../api/novel';
 import { invoke } from '@tauri-apps/api/core';
 import { useShowStore } from './show';
@@ -410,6 +410,32 @@ export const useNovelStore = defineStore('novel', () => {
 		return Math.min(100, Math.round(((ch + 1) / spine_count.value) * 100));
 	}
 
+	// P0-6：全书进度统一出口（底栏控制条 / 书架 / 历史共用同一算法）
+	const progress_pct = computed<number>(() => {
+		if (!isopen.value) return 0;
+		if (format.value === 'epub') {
+			return epub_progress_pct() ?? 0;
+		}
+		return txt_progress_pct() ?? 0;
+	});
+
+	// P0-6：按全书百分比跳转（P0 最小集：点击落点跳到对应章首）。
+	// 统一走现有跳转 API（call_jump_fun / EPUB 章节加载 + CFI 恢复），禁止只改 UI 百分比
+	async function jump_to_pct(pct: number) {
+		if (!isopen.value) return;
+		const p = Math.max(0, Math.min(100, pct));
+		if (format.value === 'epub') {
+			if (spine_count.value <= 0) return;
+			const idx = Math.min(spine_count.value - 1, Math.floor((p / 100) * spine_count.value));
+			await set_show_chapter(idx);
+			return;
+		}
+		const total = chapter_line_counts.value.length;
+		if (total <= 0) return;
+		const idx = Math.min(total - 1, Math.floor((p / 100) * total));
+		await call_jump_fun(idx, 0);
+	}
+
 	async function save_record() {
 		if (format.value === 'epub') {
 			if (!epub_cfi.value) return;
@@ -462,6 +488,8 @@ export const useNovelStore = defineStore('novel', () => {
 		remaining_pages,
 		book_page,
 		book_pages,
+		progress_pct,
+		jump_to_pct,
 		set_pager_state,
 		set_line,
 		open,

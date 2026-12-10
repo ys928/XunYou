@@ -2,11 +2,13 @@
 import { onBeforeMount, ref, watch } from 'vue';
 import { useStyleStore, PAPER_OPTIONS, PaperKind } from '../../store/style';
 import { useLayoutStore } from '../../store/layout';
+import { useNovelStore } from '../../store/novel';
 import { ElInputNumber, ElSelect, ElOption, ElSlider, ElIcon } from 'element-plus';
 import { Close } from '@element-plus/icons-vue';
 
 const style_store = useStyleStore();
 const layout_store = useLayoutStore();
+const novel_store = useNovelStore();
 
 const fonts = [
 	{ value: '楷体', label: '楷体' },
@@ -118,6 +120,13 @@ function close() {
 				<div class="label">页边距（{{ page_margin }}px）</div>
 				<el-slider v-model="page_margin" :min="8" :max="96" :step="4" />
 			</div>
+			<!-- P0-6：编码入口从底栏迁到设置（次要位置），仅 TXT 生效 -->
+			<div class="set_card" v-if="novel_store.isopen && novel_store.format === 'txt'">
+				<div class="label">文件编码</div>
+				<button class="enc-btn" :title="'当前编码 ' + novel_store.encoding + ' · 显示乱码时可点击更换'" @click="novel_store.show_encoding_picker()">
+					{{ novel_store.encoding }} · 点击更换
+				</button>
+			</div>
 		</div>
 	</aside>
 </template>
@@ -196,6 +205,23 @@ function close() {
 		:deep(.el-input-number),
 		:deep(.el-select) {
 			width: 100%;
+		}
+	}
+
+	.enc-btn {
+		width: 100%;
+		padding: 6px 0;
+		border: 1px solid var(--border-color);
+		border-radius: var(--radius-sm);
+		background: var(--surface);
+		color: var(--text-color1);
+		font-size: 12px;
+		cursor: pointer;
+		transition: background-color 0.18s var(--ease), color 0.18s var(--ease);
+
+		&:hover {
+			background: var(--hover-color);
+			color: var(--text-color);
 		}
 	}
 }
