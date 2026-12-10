@@ -2,8 +2,7 @@
 import { onBeforeMount, ref, watch } from 'vue';
 import { useStyleStore, PAPER_OPTIONS, PaperKind, TextAlign } from '../../store/style';
 import { useLayoutStore } from '../../store/layout';
-import { useNovelStore } from '../../store/novel';
-import { ElInputNumber, ElSelect, ElOption, ElSlider, ElSwitch, ElIcon } from 'element-plus';
+import { useNovelStore } from '../../store/novel';import { ElInputNumber, ElSelect, ElOption, ElSlider, ElSwitch, ElIcon } from 'element-plus';
 import { Close } from '@element-plus/icons-vue';
 
 const style_store = useStyleStore();
@@ -36,6 +35,20 @@ const text_indent = ref(20);
 const text_align = ref<TextAlign>('left');
 // P2-7 自动阅读占位开关（当前版本不可用，仅预留入口）
 const auto_read = ref(false);
+// P1-6：鼠标交互配置（layout store 本地持久化）
+const turn_zone_enabled = ref(layout_store.turnZoneEnabled);
+const turn_zone_width = ref(layout_store.turnZoneWidth);
+const chrome_autohide = ref(layout_store.chromeAutoHide);
+
+watch(turn_zone_enabled, (v) => {
+	layout_store.turnZoneEnabled = v;
+});
+watch(turn_zone_width, (v) => {
+	layout_store.turnZoneWidth = v;
+});
+watch(chrome_autohide, (v) => {
+	layout_store.chromeAutoHide = v;
+});
 
 watch(reading_mode, (mode) => {
 	style_store.set_reading_mode(mode);
@@ -164,6 +177,24 @@ function close() {
 					<el-switch v-model="auto_read" disabled size="small" title="即将推出（P2 自动阅读）" />
 				</div>
 			</div>
+			<!-- P1-6：鼠标低干扰交互配置 -->
+			<div class="set_card">
+				<div class="label auto-row">
+					<span>翻页热区（左右边缘点击翻页）</span>
+					<el-switch v-model="turn_zone_enabled" size="small" />
+				</div>
+				<template v-if="turn_zone_enabled">
+					<el-slider v-model="turn_zone_width" :min="24" :max="160" :step="8" />
+					<div class="hint">热区宽度 {{ turn_zone_width }}px；存在选中文本时热区不翻页</div>
+				</template>
+			</div>
+			<div class="set_card">
+				<div class="label auto-row">
+					<span>自动隐藏界面（悬停唤出）</span>
+					<el-switch v-model="chrome_autohide" size="small" />
+				</div>
+				<div class="hint">打开书后自动隐藏顶栏 / 导航 / 底栏，鼠标移到顶部或底部边缘唤出</div>
+			</div>
 			<!-- P0-6：编码入口从底栏迁到设置（次要位置），仅 TXT 生效 -->
 			<div class="set_card" v-if="novel_store.isopen && novel_store.format === 'txt'">
 				<div class="label">文件编码</div>
@@ -250,6 +281,13 @@ function close() {
 				align-items: center;
 				justify-content: space-between;
 			}
+		}
+
+		.hint {
+			font-size: 11px;
+			color: var(--text-color1);
+			opacity: 0.75;
+			line-height: 1.5;
 		}
 
 		:deep(.el-input-number),

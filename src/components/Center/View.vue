@@ -3,6 +3,7 @@ import { Ref, ref, computed, onMounted, onUnmounted, nextTick, reactive, watch, 
 import { useNovelStore } from '../../store/novel';
 import { useStyleStore } from '../../store/style';
 import { useShowStore } from '../../store/show';
+import { useLayoutStore } from '../../store/layout';
 import { Bookmark } from '../../api/novel';
 import { useHotkeys } from '../../composables/useHotkeys';
 import { ElMessage, ElInput, ElDialog, ElButton } from 'element-plus';
@@ -15,6 +16,9 @@ const RESIZE_WAIT_MS = 200;
 const novel_store = useNovelStore();
 const style_store = useStyleStore();
 const show_store = useShowStore();
+// P1-6：翻页热区开关 / 宽度配置
+const layout_store = useLayoutStore();
+const turn_zone_width = computed(() => `${Math.max(24, Math.min(160, layout_store.turnZoneWidth))}px`);
 
 const ref_div_content = ref() as Ref<HTMLElement>;
 const ref_book = ref() as Ref<HTMLElement>;
@@ -763,8 +767,12 @@ async function onPositiveClick() {
 					</div>
 					<div class="face back" />
 				</div>
-				<div class="turn-zone left" @click="on_turn_click('prev')" />
-				<div class="turn-zone right" @click="on_turn_click('next')" />
+				<!-- P1-6：翻页热区可关闭 / 可调宽（应用设置 → 鼠标交互）；
+				     选区存在时不触发翻页（on_turn_click 内校验），复制文本不被打断 -->
+				<template v-if="layout_store.turnZoneEnabled">
+					<div class="turn-zone left" :style="{ width: turn_zone_width }" @click="on_turn_click('prev')" />
+					<div class="turn-zone right" :style="{ width: turn_zone_width }" @click="on_turn_click('next')" />
+				</template>
 			</div>
 			<div class="edge-cover" />
 		</div>

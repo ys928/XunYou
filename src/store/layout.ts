@@ -12,6 +12,9 @@ const KEY_NAV_TAB = 'xunyou.layout.navTab';
 const KEY_NAV_COLLAPSED = 'xunyou.layout.navCollapsed';
 const KEY_SECONDARY_OPEN = 'xunyou.layout.secondaryOpen';
 const KEY_SECONDARY_WIDTH = 'xunyou.layout.secondaryWidth';
+const KEY_TURN_ZONE_ENABLED = 'xunyou.layout.turnZoneEnabled';
+const KEY_TURN_ZONE_WIDTH = 'xunyou.layout.turnZoneWidth';
+const KEY_CHROME_AUTOHIDE = 'xunyou.layout.chromeAutoHide';
 
 function load_nav_tab(): NavTab {
     try {
@@ -78,16 +81,30 @@ export const useLayoutStore = defineStore('layout', () => {
     // 左侧二级面板宽度（px，拖拽分隔线调整）
     const secondaryWidth = ref(load_number(KEY_SECONDARY_WIDTH, 240));
 
-    watch([navTab, secondaryOpen, navCollapsed, secondaryWidth], () => {
-        save_bool(KEY_NAV_COLLAPSED, navCollapsed.value);
-        save_bool(KEY_SECONDARY_OPEN, secondaryOpen.value);
-        try {
-            localStorage.setItem(KEY_NAV_TAB, navTab.value);
-            localStorage.setItem(KEY_SECONDARY_WIDTH, String(secondaryWidth.value));
-        } catch {
-            // ignore
-        }
-    });
+    // P1-6：翻页热区（左右竖条）可关闭 / 可调宽（px）
+    const turnZoneEnabled = ref(load_bool(KEY_TURN_ZONE_ENABLED, true));
+    const turnZoneWidth = ref(load_number(KEY_TURN_ZONE_WIDTH, 72));
+
+    // P1-6：阅读态 chrome 自动隐藏（顶 / 底热区悬停唤出，静止超时隐藏）
+    // 专注模式（focusMode）下无论该开关如何都启用悬停唤出
+    const chromeAutoHide = ref(load_bool(KEY_CHROME_AUTOHIDE, false));
+
+    watch(
+        [navTab, secondaryOpen, navCollapsed, secondaryWidth, turnZoneEnabled, turnZoneWidth, chromeAutoHide],
+        () => {
+            save_bool(KEY_NAV_COLLAPSED, navCollapsed.value);
+            save_bool(KEY_SECONDARY_OPEN, secondaryOpen.value);
+            save_bool(KEY_TURN_ZONE_ENABLED, turnZoneEnabled.value);
+            save_bool(KEY_CHROME_AUTOHIDE, chromeAutoHide.value);
+            try {
+                localStorage.setItem(KEY_NAV_TAB, navTab.value);
+                localStorage.setItem(KEY_SECONDARY_WIDTH, String(secondaryWidth.value));
+                localStorage.setItem(KEY_TURN_ZONE_WIDTH, String(turnZoneWidth.value));
+            } catch {
+                // ignore
+            }
+        },
+    );
 
     function set_nav_tab(tab: NavTab) {
         navTab.value = tab;
@@ -133,6 +150,9 @@ export const useLayoutStore = defineStore('layout', () => {
         settingsOpen,
         focusMode,
         secondaryWidth,
+        turnZoneEnabled,
+        turnZoneWidth,
+        chromeAutoHide,
         set_nav_tab,
         open_secondary,
         close_secondary,

@@ -1,10 +1,11 @@
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useLayoutStore } from '../store/layout';
+import { useNovelStore } from '../store/novel';
 
-// P1-3：专注模式下的 chrome 悬停唤出
-// - 专注时默认隐藏 TopBar / 左侧导航 / 底部控制条
-// - 鼠标移入顶部 / 底部热区短暂显示对应 chrome，静止超时后再次隐藏
-// - 非专注态 chrome 常驻
+// P1-3 / P1-6：chrome 悬停唤出与低干扰交互
+// - 专注模式：始终隐藏 TopBar / 左侧导航 / 底部控制条，顶 / 底热区悬停短暂唤出
+// - 阅读态自动隐藏（chromeAutoHide 偏好，默认关）：打开书后同样按热区唤出
+// - 非上述状态 chrome 常驻
 // 热区监听挂在 document 上，只做「显隐」不拦截点击，与翻页热区（左右竖条）
 // 互不冲突：上下横条只影响 chrome 显隐，左右竖条只负责翻页。
 
@@ -40,15 +41,21 @@ function schedule_hide() {
 
 export function useChromeAutoHide() {
 	const layout_store = useLayoutStore();
+	const novel_store = useNovelStore();
+
+	// 自动隐藏生效条件：专注模式，或（开启偏好且正在阅读）
+	const autohide_active = computed(
+		() => layout_store.focusMode || (layout_store.chromeAutoHide && novel_store.isopen),
+	);
 
 	if (!installed) {
 		installed = true;
 
 		watch(
-			() => layout_store.focusMode,
-			(focus) => {
-				if (focus) {
-					// 进入专注：先全部隐藏，等鼠标移入热区再唤出
+			autohide_active,
+			(active) => {
+				if (active) {
+					// 进入隐藏态：先全部隐藏，等鼠标移入热区再唤出
 					chrome_top.value = false;
 					chrome_bottom.value = false;
 				} else {
@@ -57,10 +64,11 @@ export function useChromeAutoHide() {
 					chrome_bottom.value = true;
 				}
 			},
+			{ immediate: true },
 		);
 
 		document.addEventListener('mousemove', (e: MouseEvent) => {
-			if (!layout_store.focusMode) return;
+			if (!autohide_active.value) return;
 			if (e.clientY <= TOP_ZONE_PX) {
 				chrome_top.value = true;
 				schedule_hide();
@@ -71,5 +79,5 @@ export function useChromeAutoHide() {
 		});
 	}
 
-	return { chrome_top, chrome_bottom };
+	return { chrome_top, chrome_bottom, autohide_active };
 }
