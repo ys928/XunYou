@@ -90,12 +90,22 @@ onUnmounted(() => {
 	document.removeEventListener('keydown', on_document_keydown);
 });
 
-// Ctrl+F 打开正文搜索面板；输入状态下不劫持
+// Ctrl+F 打开正文搜索面板；Ctrl+J 打开/关闭目录面板；输入状态下不劫持
 function on_document_keydown(e: KeyboardEvent) {
+	if (isTypingTarget(e.target)) return;
 	if ((e.key === 'f' || e.key === 'F') && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
-		if (isTypingTarget(e.target)) return;
 		e.preventDefault();
 		layout_store.open_secondary('find');
+		return;
+	}
+	// P1-2：Ctrl+J 目录开关（与 Rail 点击行为一致：已开目录再按收起）
+	if ((e.key === 'j' || e.key === 'J') && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+		e.preventDefault();
+		if (layout_store.navTab === 'toc' && layout_store.secondaryOpen) {
+			layout_store.close_secondary();
+		} else {
+			layout_store.open_secondary('toc');
+		}
 	}
 }
 
