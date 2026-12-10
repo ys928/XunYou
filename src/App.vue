@@ -8,6 +8,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { useStyleStore } from './store/style';
 import { useCursorStore } from './store/cursor';
 import { useLayoutStore } from './store/layout';
+import { useChromeAutoHide } from './composables/useChromeAutoHide';
 
 type app_style = {
   font_size: number,
@@ -26,6 +27,8 @@ type app_style = {
 const style_store = useStyleStore();
 const cursor_store = useCursorStore();
 const layout_store = useLayoutStore();
+// P1-3：专注模式下 chrome 悬停唤出（顶 / 底热区短暂显示，超时隐藏）
+const { chrome_top, chrome_bottom } = useChromeAutoHide();
 
 function on_document_keydown(e: KeyboardEvent) {
   if ((e.key === 'f' || e.key === 'F') && e.ctrlKey) {
@@ -81,17 +84,19 @@ onUnmounted(() => {
 
 <template>
   <div class="MainWindow" :style="{ cursor: cursor_store.style }">
-    <TopBar v-show="!layout_store.focusMode" />
+    <!-- P1-3：专注模式下 TopBar / 左侧导航随顶部热区悬停短暂显示 -->
+    <TopBar v-show="chrome_top" />
     <div class="MainPanel">
       <router-view name="LeftSidebar" v-slot="{ Component }">
-        <component :is="Component" v-show="!layout_store.focusMode" />
+        <component :is="Component" v-show="chrome_top" />
       </router-view>
       <router-view v-slot="{ Component }">
         <component :is="Component" />
       </router-view>
       <SettingsDrawer v-show="!layout_store.focusMode" />
     </div>
-    <ReaderControls v-show="!layout_store.focusMode" />
+    <!-- 底部控制条随底部热区悬停显示 -->
+    <ReaderControls v-show="chrome_bottom" />
     <EncodingPicker />
   </div>
 </template>
