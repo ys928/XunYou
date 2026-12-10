@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { onBeforeMount, ref, watch } from 'vue';
 import { useStyleStore, PAPER_OPTIONS, PaperKind } from '../../store/style';
-import { ElInputNumber, ElSelect, ElOption, ElSlider } from 'element-plus';
+import { useLayoutStore } from '../../store/layout';
+import { ElInputNumber, ElSelect, ElOption, ElSlider, ElIcon } from 'element-plus';
+import { Close } from '@element-plus/icons-vue';
 
 const style_store = useStyleStore();
+const layout_store = useLayoutStore();
 
 const fonts = [
 	{ value: '楷体', label: '楷体' },
@@ -61,11 +64,20 @@ onBeforeMount(() => {
 	page_margin.value = style_store.page_margin;
 	paper.value = style_store.paper;
 });
+
+function close() {
+	layout_store.set_settings_open(false);
+}
 </script>
 
 <template>
-	<div class="Setting panel-shell">
-		<div class="panel-title">阅读设置</div>
+	<aside class="SettingsDrawer" v-show="layout_store.settingsOpen">
+		<div class="panel-head">
+			<span class="panel-title">阅读设置</span>
+			<button class="close-btn" title="关闭" @click="close">
+				<el-icon size="15"><Close /></el-icon>
+			</button>
+		</div>
 		<div class="set_list">
 			<div class="set_card">
 				<div class="label">字体大小</div>
@@ -107,12 +119,59 @@ onBeforeMount(() => {
 				<el-slider v-model="page_margin" :min="8" :max="96" :step="4" />
 			</div>
 		</div>
-	</div>
+	</aside>
 </template>
 
 <style scoped lang="scss">
-.Setting {
+.SettingsDrawer {
+	width: 300px;
+	flex-shrink: 0;
+	min-width: 300px;
+	height: 100%;
+	display: flex;
+	flex-direction: column;
+	background: var(--surface);
+	border-left: 1px solid var(--border-color);
+	animation: panel-enter-right 0.2s var(--ease);
+
+	.panel-head {
+		flex-shrink: 0;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 14px 16px 10px;
+
+		.panel-title {
+			font-size: 13px;
+			font-weight: 500;
+			letter-spacing: 0.04em;
+			color: var(--text-color);
+		}
+
+		.close-btn {
+			width: 26px;
+			height: 26px;
+			border: none;
+			border-radius: var(--radius-sm);
+			background: transparent;
+			color: var(--text-color1);
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			cursor: pointer;
+			transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
+
+			&:hover {
+				background: var(--hover-color);
+				color: var(--text-color);
+			}
+		}
+	}
+
 	.set_list {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
 		padding: 4px 12px 16px;
 		display: flex;
 		flex-direction: column;

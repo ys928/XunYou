@@ -2,6 +2,7 @@
 import TopBar from './components/TopBar.vue';
 import Statusbar from './components/Statusbar.vue';
 import EncodingPicker from './components/EncodingPicker.vue';
+import SettingsDrawer from './components/RightSidebar/SettingsDrawer.vue';
 import { onBeforeMount, onMounted, onUnmounted } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
 import { useStyleStore } from './store/style';
@@ -71,9 +72,7 @@ onUnmounted(() => {
       <router-view v-slot="{ Component }">
         <component :is="Component" />
       </router-view>
-      <router-view name="RightSidebar" v-slot="{ Component }">
-        <component :is="Component" v-show="!layout_store.focusMode" />
-      </router-view>
+      <SettingsDrawer v-show="!layout_store.focusMode" />
     </div>
     <Statusbar v-show="!layout_store.focusMode" />
     <EncodingPicker />
