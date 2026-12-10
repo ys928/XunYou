@@ -436,6 +436,23 @@ export const useNovelStore = defineStore('novel', () => {
 		await call_jump_fun(idx, 0);
 	}
 
+	// P1-5：全书百分比 → 目标章节标题（进度条拖动预览用）。
+	// 与 jump_to_pct / progress_pct 共用同一套位置换算，保证预览与落地一致
+	function chapter_label_at_pct(pct: number): string {
+		if (!isopen.value) return '';
+		const p = Math.max(0, Math.min(100, pct));
+		if (format.value === 'epub') {
+			if (spine_count.value <= 0) return '';
+			const idx = Math.min(spine_count.value - 1, Math.floor((p / 100) * spine_count.value));
+			return cata.value.find((c) => c.idx === idx)?.title || `第 ${idx + 1} 节`;
+		}
+		const total = chapter_line_counts.value.length;
+		if (total <= 0) return '';
+		const idx = Math.min(total - 1, Math.floor((p / 100) * total));
+		const item = cata.value.find((c) => c.idx === idx);
+		return item?.title || `第 ${idx + 1} 章`;
+	}
+
 	async function save_record() {
 		if (format.value === 'epub') {
 			if (!epub_cfi.value) return;
@@ -490,6 +507,7 @@ export const useNovelStore = defineStore('novel', () => {
 		book_pages,
 		progress_pct,
 		jump_to_pct,
+		chapter_label_at_pct,
 		set_pager_state,
 		set_line,
 		open,

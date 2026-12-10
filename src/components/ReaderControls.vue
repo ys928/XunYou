@@ -37,13 +37,47 @@ const can_next = computed(() => {
 	return novel_store.cur_ch_idx < total_chapters.value - 1;
 });
 
-// P0 最小集：进度条点击跳转（拖动预览放 P1）
-function on_bar_click(e: MouseEvent) {
-	if (!novel_store.isopen) return;
+// P1-5：进度条拖动 —— 按下即进入拖动态，移动实时预览目标章节，
+// 松手统一走 novel_store.jump_to_pct 落地（与点击跳转同一出口）
+const dragging = ref(false);
+// 拖动中的临时位置（%）；非拖动态跟随真实进度
+const drag_pct = ref(0);
+
+const shown_pct = computed(() => (dragging.value ? drag_pct.value : progress.value));
+
+// 拖动预览：目标章节名 + 百分比
+const drag_preview = computed(() => {
+	if (!dragging.value) return '';
+	const label = novel_store.chapter_label_at_pct(drag_pct.value);
+	return label ? `${label} · ${drag_pct.value}%` : `${drag_pct.value}%`;
+});
+
+function pct_from_event(e: PointerEvent | MouseEvent): number {
 	const rect = bar_el.value.getBoundingClientRect();
-	if (rect.width <= 0) return;
+	if (rect.width <= 0) return 0;
 	const ratio = (e.clientX - rect.left) / rect.width;
-	void novel_store.jump_to_pct(ratio * 100);
+	return Math.round(Math.max(0, Math.min(1, ratio)) * 100);
+}
+
+function on_bar_pointer_down(e: PointerEvent) {
+	if (!novel_store.isopen) return;
+	dragging.value = true;
+	drag_pct.value = pct_from_event(e);
+	// 捕获指针：移出进度条仍持续跟踪，松手在条外也能落地
+	bar_el.value.setPointerCapture(e.pointerId);
+}
+
+function on_bar_pointer_move(e: PointerEvent) {
+	if (!dragging.value) return;
+	drag_pct.value = pct_from_event(e);
+}
+
+function on_bar_pointer_up(e: PointerEvent) {
+	if (!dragging.value) return;
+	const pct = pct_from_event(e);
+	dragging.value = false;
+	bar_el.value.releasePointerCapture(e.pointerId);
+	void novel_store.jump_to_pct(pct);
 }
 </script>
 
@@ -61,14 +95,20 @@ function on_bar_click(e: MouseEvent) {
 				<div
 					class="progress"
 					ref="bar_el"
-					:title="`全书进度 ${progress}% · 点击跳转`"
-					@click="on_bar_click"
+					:title="`全书进度 ${progress}% · 拖动或点击跳转`"
+					:class="{ dragging }"
+					@pointerdown="on_bar_pointer_down"
+					@pointermove="on_bar_pointer_move"
+					@pointerup="on_bar_pointer_up"
+					@pointercancel="on_bar_pointer_up"
 				>
 					<div class="track">
-						<div class="fill" :style="{ width: progress + '%' }" />
+						<div class="fill" :style="{ width: shown_pct + '%' }" />
 					</div>
+					<!-- P1-5：拖动时的目标位置预览（章名 + 百分比） -->
+					<div v-if="dragging" class="drag-preview">{{ drag_preview }}</div>
 				</div>
-				<span class="pct">{{ progress }}%</span>
+				<span class="pct">{{ shown_pct }}%</span>
 			</div>
 			<div class="side right">
 				<button class="ch-btn" :disabled="!can_next" title="下一章" @click="novel_store.next_chapter()">
@@ -152,6 +192,12 @@ function on_bar_click(e: MouseEvent) {
 		display: flex;
 		align-items: center;
 		cursor: pointer;
+		position: relative;
+		touch-action: none;
+
+		&.dragging {
+			cursor: grabbing;
+		}
 
 		.track {
 			width: 100%;
@@ -159,6 +205,12 @@ function on_bar_click(e: MouseEvent) {
 			border-radius: 999px;
 			background: var(--track-color);
 			overflow: hidden;
+			transition: height 0.15s var(--ease);
+		}
+
+		&:hover .track,
+		&.dragging .track {
+			height: 5px;
 		}
 
 		.fill {
@@ -167,6 +219,32 @@ function on_bar_click(e: MouseEvent) {
 			background: var(--accent);
 			transition: width 0.25s var(--ease);
 			pointer-events: none;
+		}
+
+		&.dragging .fill {
+			// 拖动时填充条跟手，不要过渡动画
+			transition: none;
+		}
+
+		// P1-5：拖动预览气泡（章名 + 百分比）
+		.drag-preview {
+			position: absolute;
+			bottom: 16px;
+			left: 50%;
+			transform: translateX(-50%);
+			max-width: 260px;
+			padding: 3px 10px;
+			border-radius: var(--radius-sm);
+			background: var(--surface-raised, var(--base-bgc1));
+			border: 1px solid var(--border-color);
+			box-shadow: var(--shadow-sm);
+			font-size: 11px;
+			color: var(--text-color);
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			pointer-events: none;
+			z-index: 5;
 		}
 	}
 
