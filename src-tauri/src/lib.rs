@@ -29,6 +29,7 @@ pub fn run() {
             config::novel::cfg_nov_add_records,
             config::novel::cfg_nov_check_missing,
             config::novel::cfg_nov_relocate,
+            config::novel::cfg_nov_get_cover,
             config::backup::cfg_backup_export,
             config::backup::cfg_backup_import,
             config::style::cfg_app_get_style,

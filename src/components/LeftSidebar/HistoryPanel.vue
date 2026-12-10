@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { invoke } from '@tauri-apps/api/core';
-import { computed, onMounted, onUnmounted, reactive, Ref, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, reactive, Ref, ref, watch } from 'vue';
 import { useNovelStore } from '../../store/novel';
 import { useLibraryStore } from '../../store/library';
 import { Novel, LibraryRecord } from '../../api/novel';
@@ -21,10 +21,68 @@ const ref_div_history_list = ref() as Ref<HTMLElement>;
 const dev_menu = ref();
 const search_input = ref('');
 const records_novel = reactive([]) as Array<LibraryRecord>;
-const show_records_novel = reactive([]) as Array<LibraryRecord>;
 const importing = ref(false);
 const is_show_menu = ref(false);
-let cur_index: number;
+// 右键菜单当前目标记录（对象引用，避免搜索过滤下按索引取错）
+let cur_item: LibraryRecord | null = null;
+
+// P2-3：书架排序 / 视图（library store 持久化）
+const view_mode = computed(() => library_store.viewMode);
+const sort_kind = computed(() => library_store.sort);
+
+// 展示列表 = 搜索过滤 + 排序（P2-3：最近阅读 / 书名 / 进度）
+const visible_records = computed(() => {
+    const kw = search_input.value.trim();
+    const list = kw ? records_novel.filter((e) => e.name.includes(kw)) : [...records_novel];
+    const s = sort_kind.value;
+    return list.sort((a, b) => {
+        if (s === 'title') return a.name.localeCompare(b.name, 'zh-Hans-CN');
+        if (s === 'progress') return (b.progress_pct ?? 0) - (a.progress_pct ?? 0);
+        return (b.last_read_at ?? 0) - (a.last_read_at ?? 0);
+    });
+});
+
+// P2-3：封面缓存（book_id → data URL）；无封面用占位卡
+const covers = reactive({} as Record<string, string>);
+const cover_pending = new Set<string>();
+
+async function ensure_cover(item: LibraryRecord) {
+    if (!item.cover_path || covers[item.book_id] || cover_pending.has(item.book_id)) return;
+    cover_pending.add(item.book_id);
+    try {
+        const url = await Novel.get_cover(item.book_id);
+        if (url) covers[item.book_id] = url;
+    } catch {
+        // 读取失败保持占位
+    } finally {
+        cover_pending.delete(item.book_id);
+    }
+}
+
+// 网格模式 / 列表变化时补拉封面
+watch(
+    () => [view_mode.value, visible_records.value] as const,
+    ([mode, list]) => {
+        if (mode !== 'grid') return;
+        for (const item of list) void ensure_cover(item);
+    },
+    { immediate: true },
+);
+
+// 占位封面底色：按 book_id 稳定取色，观感统一且可区分
+const COVER_TINTS = [
+    ['#2f4368', '#659BEB'],
+    ['#3d2f57', '#9d7beb'],
+    ['#1f4d46', '#4fbf9f'],
+    ['#54382a', '#d8a06a'],
+    ['#4a2b3a', '#d87a9a'],
+];
+function cover_style(item: LibraryRecord) {
+    let h = 0;
+    for (const c of item.book_id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    const [from, to] = COVER_TINTS[h % COVER_TINTS.length];
+    return { background: `linear-gradient(150deg, ${from}, ${to})` };
+}
 
 function on_document_click(e: MouseEvent) {
     if (dev_menu.value !== undefined && dev_menu.value !== null && !dev_menu.value.contains(e.target)) {
@@ -32,9 +90,7 @@ function on_document_click(e: MouseEvent) {
     }
 }
 
-function dclick_novel(index: number) {
-    const item = show_records_novel[index];
-    if (!item) return;
+function dclick_novel(item: LibraryRecord) {
     // 文件丢失：双击进入重定位流程（保留进度与书签）
     if (item.path_missing) {
         void relocate(item);
@@ -66,7 +122,6 @@ async function refresh_records() {
     const record: Array<LibraryRecord> = await Novel.check_missing();
     records_novel.length = 0;
     records_novel.push(...record);
-    search_fun(search_input.value);
 }
 
 // M6：多选导入 TXT / EPUB，一次加入书库（不自动打开）
@@ -85,7 +140,6 @@ async function import_books() {
         const all = await Novel.batch_add(paths);
         records_novel.length = 0;
         records_novel.push(...all);
-        search_fun(search_input.value);
         const added = all.length - before;
         if (added > 0) {
             ElMessage.success(added === 1 ? '已导入 1 本书籍' : `已导入 ${added} 本书籍`);
@@ -99,29 +153,40 @@ async function import_books() {
     }
 }
 
-onMounted(async () => {
-    await refresh_records();
-
-    ref_div_history_list.value.oncontextmenu = (e: MouseEvent) => {
-        let index = -1;
-        const all_history_item = ref_div_history_list.value.querySelectorAll(".panel-item");
-
+// 右键菜单绑定：网格 / 列表切换后 DOM 重建，需要重挂
+function attach_context_menu() {
+    const host = ref_div_history_list.value;
+    if (!host) return;
+    host.oncontextmenu = (e: MouseEvent) => {
+        const all_history_item = host.querySelectorAll("[data-record='1']");
+        let hit: LibraryRecord | null = null;
         for (let i = 0; i < all_history_item.length; i++) {
             if (all_history_item[i].contains(e.target as Node)) {
                 dev_menu.value.style.left = e.pageX + "px";
                 dev_menu.value.style.top = e.pageY + "px";
                 is_show_menu.value = true;
-                index = i;
+                const bookId = all_history_item[i].getAttribute('data-book-id');
+                hit = records_novel.find((r) => r.book_id === bookId) ?? null;
             }
         }
-        if (index === -1) {
-            cur_index = -1;
+        if (!hit) {
+            cur_item = null;
             is_show_menu.value = false;
         } else {
-            cur_index = index;
+            cur_item = hit;
         }
     }
+}
+
+onMounted(async () => {
+    await refresh_records();
+    attach_context_menu();
     document.addEventListener("click", on_document_click);
+});
+
+// 视图切换后重挂右键菜单
+watch(view_mode, () => {
+    void nextTick().then(attach_context_menu);
 });
 
 onUnmounted(() => {
@@ -137,41 +202,22 @@ watch(
 );
 
 async function del_record() {
-    if (cur_index == -1) return;
-    // cur_index 是过滤后展示列表中的位置，直接用它索引全量列表在搜索状态下会删错记录，
-    // 因此先取展示列表中的目标记录，再按 book_id 同步移除两份列表中的对应项
-    const target = show_records_novel[cur_index];
-    if (!target) return;
-
+    if (!cur_item) return;
     await invoke("cfg_nov_del_record", {
-        bookId: target.book_id
+        bookId: cur_item.book_id
     });
-
-    const idx_all = records_novel.indexOf(target);
+    const idx_all = records_novel.indexOf(cur_item);
     if (idx_all !== -1) records_novel.splice(idx_all, 1);
-    show_records_novel.splice(cur_index, 1);
     is_show_menu.value = false;
-    cur_index = -1;
+    cur_item = null;
 }
 
 function relocate_record() {
-    if (cur_index == -1) return;
-    const target = show_records_novel[cur_index];
+    if (!cur_item) return;
+    const target = cur_item;
     is_show_menu.value = false;
-    cur_index = -1;
-    if (!target) return;
+    cur_item = null;
     void relocate(target);
-}
-
-// 书名搜索：统一以记录 `name` 字段过滤（EPUB 已在打开时同步包内 title）
-function search_fun(v: string) {
-    if (v.length === 0) {
-        show_records_novel.length = 0;
-        show_records_novel.push(...records_novel);
-    } else {
-        show_records_novel.length = 0;
-        show_records_novel.push(...records_novel.filter(e => e.name!.includes(v)));
-    }
 }
 </script>
 
@@ -179,29 +225,78 @@ function search_fun(v: string) {
     <div class="HistoryPanel panel-shell">
         <div class="panel-title">{{ panel_title }}</div>
         <div class="panel-search">
-            <el-input v-model="search_input" @input="search_fun" placeholder="搜索书名" clearable size="small" />
+            <el-input v-model="search_input" placeholder="搜索书名" clearable size="small" />
         </div>
         <div class="panel-import">
             <button class="import-btn" :disabled="importing" title="多选 TXT / EPUB 一次加入书库" @click="import_books">
                 {{ importing ? '导入中…' : '导入书籍' }}
             </button>
         </div>
+        <!-- P2-3：书架工具条 —— 排序 + 视图切换 -->
+        <div v-if="variant === 'shelf'" class="shelf-toolbar">
+            <el-select v-model="library_store.sort" size="small" class="sort-select">
+                <el-option label="最近阅读" value="recent" />
+                <el-option label="书名" value="title" />
+                <el-option label="进度" value="progress" />
+            </el-select>
+            <div class="view-toggle">
+                <button class="vt-btn" :class="{ active: view_mode === 'list' }" title="列表视图" @click="library_store.viewMode = 'list'">
+                    <el-icon size="13"><svg viewBox="0 0 1024 1024"><path d="M384 192h576q16 0 16 16t-16 16H384q-16 0-16-16t16-16zm0 304h576q16 0 16 16t-16 16H384q-16 0-16-16t16-16zm0 304h576q16 0 16 16t-16 16H384q-16 0-16-16t16-16zM64 192h64v32H64v-32zm0 304h64v32H64v-32zm0 304h64v32H64v-32z" fill="currentColor"/></svg></el-icon>
+                </button>
+                <button class="vt-btn" :class="{ active: view_mode === 'grid' }" title="网格视图" @click="library_store.viewMode = 'grid'">
+                    <el-icon size="13"><svg viewBox="0 0 1024 1024"><path d="M448 128v320H128V128h320zm448 0v320H576V128h320zM448 576v320H128V576h320zm448 0v320H576V576h320z" fill="currentColor"/></svg></el-icon>
+                </button>
+            </div>
+        </div>
         <div class="panel-list">
             <el-scrollbar>
-                <div ref="ref_div_history_list">
+                <!-- P2-3：网格视图（封面 + 作者 + 进度） -->
+                <div v-if="variant === 'shelf' && view_mode === 'grid'" ref="ref_div_history_list" class="grid-list">
                     <div
-                        v-for="(item, index) in show_records_novel"
-                        :key="item.book_id + index"
+                        v-for="item in visible_records"
+                        :key="item.book_id"
+                        class="grid-item"
+                        :class="{ 'is-active': novel_store.path === item.path }"
+                        data-record="1"
+                        :data-book-id="item.book_id"
+                        :title="item.name + (item.author ? ' · ' + item.author : '')"
+                        @dblclick="dclick_novel(item)"
+                    >
+                        <div class="cover">
+                            <img v-if="covers[item.book_id]" :src="covers[item.book_id]" alt="" draggable="false" />
+                            <div v-else class="cover-fallback" :style="cover_style(item)">
+                                <span class="fb-char">{{ item.name.slice(0, 1) }}</span>
+                                <span class="fb-name">{{ item.name }}</span>
+                            </div>
+                            <span class="fmt-badge" :class="item.format">{{ item.format === 'epub' ? 'EPUB' : 'TXT' }}</span>
+                        </div>
+                        <div class="g-name">{{ item.name }}</div>
+                        <div class="g-author">{{ item.author || '佚名' }}</div>
+                        <div v-if="item.progress_pct != null && item.progress_pct > 0" class="item-progress">
+                            <div class="bar"><div class="fill" :style="{ width: item.progress_pct + '%' }" /></div>
+                            <span class="pct">{{ item.progress_pct }}%</span>
+                        </div>
+                    </div>
+                    <div v-if="visible_records.length === 0" class="panel-empty">{{ empty_text }}</div>
+                </div>
+                <!-- 列表视图（历史面板沿用） -->
+                <div v-else ref="ref_div_history_list">
+                    <div
+                        v-for="item in visible_records"
+                        :key="item.book_id"
                         class="panel-item"
                         :class="{ 'is-active': novel_store.path === item.path }"
-                        @dblclick="dclick_novel(index)"
+                        data-record="1"
+                        :data-book-id="item.book_id"
                         :title="item.name"
+                        @dblclick="dclick_novel(item)"
                     >
                         <div class="item-line">
                             <span class="fmt-badge" :class="item.format">{{ item.format === 'epub' ? 'EPUB' : 'TXT' }}</span>
                             <span class="item-name">{{ item.name }}</span>
                             <span v-if="item.path_missing" class="missing-badge">文件丢失</span>
                         </div>
+                        <div v-if="variant === 'shelf' && item.author" class="item-author">{{ item.author }}</div>
                         <div v-if="item.progress_pct != null && item.progress_pct > 0" class="item-progress">
                             <div class="bar">
                                 <div class="fill" :style="{ width: item.progress_pct + '%' }" />
@@ -209,7 +304,7 @@ function search_fun(v: string) {
                             <span class="pct">{{ item.progress_pct }}%</span>
                         </div>
                     </div>
-                    <div v-if="show_records_novel.length === 0" class="panel-empty">
+                    <div v-if="visible_records.length === 0" class="panel-empty">
                         {{ empty_text }}
                     </div>
                 </div>
@@ -251,8 +346,60 @@ function search_fun(v: string) {
         }
     }
 
+    // P2-3：排序 + 视图切换工具条
+    .shelf-toolbar {
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 12px 10px;
+
+        .sort-select {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .view-toggle {
+            display: flex;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+
+            .vt-btn {
+                width: 26px;
+                height: 24px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                border: none;
+                background: var(--surface-raised);
+                color: var(--text-color1);
+                cursor: pointer;
+                transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
+
+                &:hover {
+                    color: var(--text-color);
+                }
+
+                &.active {
+                    background: var(--active-color);
+                    color: var(--accent-strong);
+                }
+            }
+        }
+    }
+
     .panel-item {
         white-space: normal;
+
+        .item-author {
+            margin-top: 2px;
+            font-size: 11px;
+            color: var(--text-color1);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
     }
 
     .item-line {
@@ -317,6 +464,113 @@ function search_fun(v: string) {
             font-size: 10px;
             font-variant-numeric: tabular-nums;
             color: var(--text-color1);
+        }
+    }
+
+    // P2-3：网格视图
+    .grid-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        padding: 2px 4px 8px;
+
+        .grid-item {
+            cursor: pointer;
+            border-radius: var(--radius-md);
+            padding: 6px;
+            transition: background-color 0.18s var(--ease);
+
+            &:hover {
+                background: var(--hover-color);
+            }
+
+            &.is-active {
+                background: var(--active-color);
+            }
+
+            .cover {
+                position: relative;
+                aspect-ratio: 3 / 4;
+                border-radius: var(--radius-sm);
+                overflow: hidden;
+                border: 1px solid var(--border-color);
+                background: var(--surface-raised);
+
+                img {
+                    width: 100%;
+                    height: 100%;
+                    object-fit: cover;
+                    display: block;
+                    user-select: none;
+                    pointer-events: none;
+                }
+
+                .cover-fallback {
+                    width: 100%;
+                    height: 100%;
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 6px;
+                    padding: 8px;
+
+                    .fb-char {
+                        font-size: 26px;
+                        font-weight: 500;
+                        color: rgba(255, 255, 255, 0.92);
+                    }
+
+                    .fb-name {
+                        max-width: 100%;
+                        font-size: 10px;
+                        line-height: 1.4;
+                        color: rgba(255, 255, 255, 0.75);
+                        overflow: hidden;
+                        display: -webkit-box;
+                        -webkit-line-clamp: 2;
+                        -webkit-box-orient: vertical;
+                    }
+                }
+
+                .fmt-badge {
+                    position: absolute;
+                    left: 4px;
+                    bottom: 4px;
+                    padding: 1px 6px;
+                    border-radius: 999px;
+                    font-size: 9px;
+                    letter-spacing: 0.04em;
+                    background: rgba(0, 0, 0, 0.45);
+                    color: #fff;
+                    backdrop-filter: blur(4px);
+                }
+            }
+
+            .g-name {
+                margin-top: 6px;
+                font-size: 12px;
+                color: var(--text-color);
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .g-author {
+                font-size: 10px;
+                color: var(--text-color1);
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .item-progress {
+                margin-top: 4px;
+
+                .pct {
+                    font-size: 9px;
+                }
+            }
         }
     }
 }

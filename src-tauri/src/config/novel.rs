@@ -53,9 +53,15 @@ pub struct NovelInfo {
     /// 本地文件暂不可用（待用户重定位）
     #[serde(default)]
     pub path_missing: bool,
-    /// 元数据占位：阶段 B 书库产品化时逐步补充（作者、封面等）
+    /// 元数据：作者（阶段 B 书库产品化；EPUB 打开时抽取，TXT 暂为占位）
     #[serde(default)]
     pub author: Option<String>,
+    /// P2-3：封面图片路径（存于配置目录 covers/ 下；无封面为 None，前端用占位图）
+    #[serde(default)]
+    pub cover_path: Option<String>,
+    /// P2-3：最近一次阅读的 Unix 时间戳（秒）；书架「最近阅读」排序用
+    #[serde(default)]
+    pub last_read_at: Option<u64>,
     pub bookmarks: Vec<Bookmark>,
     pub record: Progress,
     /// 阅读进度百分比（0-100，M6 书库展示）；未读过为 None
@@ -128,6 +134,8 @@ pub fn add_nov_record(path: &str, encoding: Option<&str>) -> String {
             format,
             path_missing: false,
             author: None,
+            cover_path: None,
+            last_read_at: None,
             bookmarks: Vec::new(),
             record: Progress::default(),
             progress_pct: None,
@@ -167,6 +175,8 @@ pub fn add_nov_records(paths: &[String]) -> Vec<NovelInfo> {
                 format: infer_format(path),
                 path_missing: false,
                 author: None,
+                cover_path: None,
+                last_read_at: None,
                 bookmarks: Vec::new(),
                 record: Progress::default(),
                 progress_pct: None,
@@ -188,6 +198,62 @@ pub fn set_nov_name(book_id: &str, name: &str) {
             }
         }
     });
+}
+
+/// P2-3：更新书籍作者（EPUB 打开时从元数据抽取；空串忽略）
+pub fn set_nov_author(book_id: &str, author: &str) {
+    let author = author.trim();
+    if author.is_empty() {
+        return;
+    }
+    with_config(|cfg| {
+        if let Some(rec) = cfg.record.iter_mut().find(|r| r.book_id == book_id) {
+            rec.author = Some(author.to_string());
+        }
+    });
+}
+
+/// P2-3：记录封面文件相对路径（covers 目录下的文件名）
+pub fn set_nov_cover(book_id: &str, file_name: &str) {
+    with_config(|cfg| {
+        if let Some(rec) = cfg.record.iter_mut().find(|r| r.book_id == book_id) {
+            rec.cover_path = Some(file_name.to_string());
+        }
+    });
+}
+
+/// P2-3：covers 目录路径（配置目录 / xunyou / covers），不存在则创建
+pub fn covers_dir() -> Option<std::path::PathBuf> {
+    let dir = dirs::config_dir()?.join("xunyou").join("covers");
+    if !dir.exists() {
+        std::fs::create_dir_all(&dir).ok()?;
+    }
+    Some(dir)
+}
+
+/// P2-3：读取封面文件并转为 data URL（前端 <img> 直接可用）；无封面返回 None
+#[tauri::command(async)]
+pub fn cfg_nov_get_cover(book_id: String) -> Option<String> {
+    use base64::Engine as _;
+    let cover_path = get_novel_record_by_id(&book_id)?.cover_path?;
+    let dir = covers_dir()?;
+    let full = dir.join(&cover_path);
+    let bytes = std::fs::read(&full).ok()?;
+    let mime = match full
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())
+    {
+        Some(e) if e == "png" => "image/png",
+        Some(e) if e == "gif" => "image/gif",
+        Some(e) if e == "webp" => "image/webp",
+        Some(e) if e == "svg" => "image/svg+xml",
+        _ => "image/jpeg",
+    };
+    Some(format!(
+        "data:{mime};base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(bytes)
+    ))
 }
 
 pub fn get_nov_encoding_by_path(path: &str) -> Option<String> {
@@ -217,6 +283,7 @@ pub fn set_nov_progress(book_id: &str, record: Progress, pct: Option<u32>) -> Re
         match nov {
             Some(nov) => {
                 nov.record = record;
+                nov.last_read_at = Some(unix_now());
                 if pct.is_some() {
                     nov.progress_pct = pct;
                 }
@@ -225,6 +292,14 @@ pub fn set_nov_progress(book_id: &str, record: Progress, pct: Option<u32>) -> Re
         }
         Ok(())
     })
+}
+
+/// 当前 Unix 时间戳（秒）
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 pub fn get_nov_progress(book_id: &str) -> Result<Progress, &'static str> {
@@ -307,6 +382,7 @@ pub fn set_nov_epub_progress(book_id: &str, cfi: &str, pct: Option<u32>) -> Resu
                 nov.position = Some(crate::book::BookPosition::Epub(crate::book::EpubPosition {
                     cfi: cfi.to_string(),
                 }));
+                nov.last_read_at = Some(unix_now());
                 if pct.is_some() {
                     nov.progress_pct = pct;
                 }

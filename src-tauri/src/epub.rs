@@ -20,8 +20,8 @@ use tauri::http::{Request, Response, StatusCode};
 
 use crate::book::{EpubSession, EpubTocItem, OpenedBook};
 use crate::config::novel::{
-    add_nov_record, get_nov_bookmarks, get_nov_epub_progress, set_nov_epub_progress, set_nov_name,
-    BookFormat, Bookmark,
+    add_nov_record, get_nov_bookmarks, get_nov_epub_progress, set_nov_author,
+    set_nov_epub_progress, set_nov_name, BookFormat, Bookmark,
 };
 
 /// 当前打开的 EPUB 文件句柄（会话抽象之外的重资源，按 `book_id` 校验归属）
@@ -92,6 +92,14 @@ pub fn novel_open_epub(filepath: &str) -> Result<OpenEpubResult, String> {
     let book_id = add_nov_record(filepath, None);
     // 书名搜索统一走 `name` 字段：EPUB 以包内元数据 title 为准
     set_nov_name(&book_id, &title);
+    // P2-3：抽取作者（dc:creator）
+    if let Some(author) = doc.mdata("creator").map(|m| m.value.clone()) {
+        set_nov_author(&book_id, &author);
+    }
+    // P2-3：抽取封面存到 covers 目录（失败不影响打开书籍）
+    if let Some((bytes, mime)) = doc.get_cover() {
+        save_epub_cover(&book_id, &bytes, &mime);
+    }
     let session = EpubSession {
         book_id: book_id.clone(),
         path: filepath.to_string(),
@@ -113,6 +121,28 @@ pub fn novel_open_epub(filepath: &str) -> Result<OpenEpubResult, String> {
         spine_count,
         toc,
     })
+}
+
+/// P2-3：把 EPUB 封面字节写入 covers 目录（文件名 = {book_id}.{扩展名}）
+fn save_epub_cover(book_id: &str, bytes: &[u8], mime: &str) {
+    const MAX_COVER_BYTES: usize = 4 * 1024 * 1024;
+    if bytes.is_empty() || bytes.len() > MAX_COVER_BYTES {
+        return;
+    }
+    let ext = match mime {
+        "image/png" => "png",
+        "image/gif" => "gif",
+        "image/webp" => "webp",
+        "image/svg+xml" | "image/svg" => "svg",
+        _ => "jpg",
+    };
+    let Some(dir) = super::config::novel::covers_dir() else {
+        return;
+    };
+    let file_name = format!("{book_id}.{ext}");
+    if std::fs::write(dir.join(&file_name), bytes).is_ok() {
+        super::config::novel::set_nov_cover(book_id, &file_name);
+    }
 }
 
 /// 扁平化目录树并映射到 spine 索引；`map_uri` 由调用方注入便于单测

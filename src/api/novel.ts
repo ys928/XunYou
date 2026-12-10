@@ -72,6 +72,9 @@ export type LibraryRecord = {
 	format: BookFormat;
 	path_missing?: boolean;
 	progress_pct?: number | null;
+	author?: string | null;
+	cover_path?: string | null;
+	last_read_at?: number | null;
 };
 
 export type NovelMeta = {
@@ -191,6 +194,11 @@ export class Novel {
 	/// 检查书库记录的文件是否仍然存在，返回带 path_missing 标记的全量列表（M7）
 	static async check_missing(): Promise<LibraryRecord[]> {
 		return await invoke<LibraryRecord[]>('cfg_nov_check_missing', {});
+	}
+
+	/// P2-3：读取封面（data URL）；无封面返回 null
+	static async get_cover(bookId: string): Promise<string | null> {
+		return await invoke<string | null>('cfg_nov_get_cover', { bookId });
 	}
 
 	/// 重定位：把记录指向新路径，保留进度与书签（M7）

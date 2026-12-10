@@ -42,6 +42,7 @@ epub = "2.1.6"
 ammonia = "4.2.6"
 url = "2.5.9"
 percent-encoding = "2.3.2"
+base64 = "0.22"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-global-shortcut = "2"
