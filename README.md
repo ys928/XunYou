@@ -8,7 +8,7 @@
 
 | 暗色 | 亮色 |
 | --- | --- |
-| ![暗色预览](https://github.com/user-attachments/assets/71eaa3e4-0512-47ba-9a0e-018c055981f5) | ![亮色预览](https://github.com/user-attachments/assets/49014592-1cb7-417b-975b-a768a21a5f85) |
+| ![暗色预览](https://github.com/user-attachments/assets/1473d51f-6a15-425b-88a1-ceb6a2f0cfb2) | ![亮色预览](https://github.com/user-attachments/assets/5471dcaf-1b84-4ac0-a941-92848346b38b) |
 
 ## 功能
 
