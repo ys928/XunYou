@@ -58,6 +58,98 @@ function isInteractiveTarget(target: EventTarget | null): boolean {
 const registry = new Map<string, HotkeyDef>();
 let installed = false;
 
+// P2-10：用户自定义键位覆盖（id → combo），localStorage 持久化；
+// 分发与展示统一走 effective_combo，未覆盖的键位使用默认定义
+const OVERRIDE_KEY = 'xunyou.hotkeys.v1';
+const overrides = new Map<string, HotkeyCombo>();
+
+function is_valid_combo(c: unknown): c is HotkeyCombo {
+	if (!c || typeof c !== 'object') return false;
+	const o = c as Record<string, unknown>;
+	return typeof o.key === 'string' && o.key.length > 0;
+}
+
+function load_overrides() {
+	try {
+		const raw = localStorage.getItem(OVERRIDE_KEY);
+		if (!raw) return;
+		const parsed = JSON.parse(raw) as Record<string, unknown>;
+		for (const [id, combo] of Object.entries(parsed)) {
+			if (is_valid_combo(combo)) overrides.set(id, combo);
+		}
+	} catch {
+		// ignore
+	}
+}
+load_overrides();
+
+function persist_overrides() {
+	try {
+		localStorage.setItem(OVERRIDE_KEY, JSON.stringify(Object.fromEntries(overrides)));
+	} catch {
+		// ignore
+	}
+}
+
+function effective_combo(def: HotkeyDef): HotkeyCombo {
+	return overrides.get(def.id) ?? def.combo;
+}
+
+/** P2-10：设置页展示用 —— 键位组合 → 可读文本（'Ctrl+F' / 'Space' / '←'） */
+export function format_combo(c: HotkeyCombo): string {
+	const KEY_LABELS: Record<string, string> = {
+		' ': 'Space',
+		Escape: 'Esc',
+		ArrowLeft: '←',
+		ArrowRight: '→',
+		ArrowUp: '↑',
+		ArrowDown: '↓',
+		Enter: 'Enter',
+		Tab: 'Tab',
+	};
+	const parts: string[] = [];
+	if (c.ctrl) parts.push('Ctrl');
+	if (c.shift) parts.push('Shift');
+	if (c.alt) parts.push('Alt');
+	const key = KEY_LABELS[c.key] ?? (c.key.length === 1 ? c.key.toUpperCase() : c.key);
+	parts.push(key);
+	return parts.join('+');
+}
+
+/** P2-10：读取某条快捷键的当前生效定义（默认或用户覆盖） */
+export function get_hotkey_override(id: string): HotkeyCombo | null {
+	return overrides.get(id) ?? null;
+}
+
+/** P2-10：写入 / 清除（传 null）某条快捷键的自定义键位 */
+export function set_hotkey_override(id: string, combo: HotkeyCombo | null) {
+	if (combo === null) {
+		overrides.delete(id);
+	} else if (is_valid_combo(combo)) {
+		overrides.set(id, combo);
+	} else {
+		return;
+	}
+	persist_overrides();
+}
+
+/** P2-10：设置页展示用 —— 列出注册表中全部快捷键（含覆盖状态与生效组合） */
+export function list_hotkeys(): Array<{
+	id: string;
+	keys?: string;
+	label?: string;
+	combo: HotkeyCombo;
+	overridden: boolean;
+}> {
+	return [...registry.values()].map((def) => ({
+		id: def.id,
+		keys: def.keys,
+		label: def.label,
+		combo: effective_combo(def),
+		overridden: overrides.has(def.id),
+	}));
+}
+
 function install() {
 	if (installed) return;
 	installed = true;
@@ -75,7 +167,8 @@ function install() {
 				alt: e.altKey,
 			});
 			for (const def of registry.values()) {
-				if (combo_signature(def.combo) !== sig) continue;
+				// P2-10：使用生效组合（含用户覆盖），键位自定义即时分发
+				if (combo_signature(effective_combo(def)) !== sig) continue;
 				if (def.when && !def.when()) continue;
 				if (def.skipInteractive && isInteractiveTarget(e.target)) continue;
 				e.preventDefault();
@@ -126,11 +219,11 @@ export const DEFAULT_HOTKEY_TABLE: Array<{ keys: string; label: string }> = [
 	{ keys: 'Esc', label: '关闭抽屉 / 退出专注' },
 ];
 
-/** 设置页展示用：检测注册表中同一键位的重复定义（冲突提示） */
+/** 设置页展示用：检测注册表中同一键位的重复定义（按生效组合，含用户覆盖，冲突提示） */
 export function detect_hotkey_conflicts(): Array<{ keys: string; ids: string[] }> {
 	const by_sig = new Map<string, string[]>();
 	for (const def of registry.values()) {
-		const sig = combo_signature(def.combo);
+		const sig = combo_signature(effective_combo(def));
 		const ids = by_sig.get(sig) ?? [];
 		ids.push(def.id);
 		by_sig.set(sig, ids);
