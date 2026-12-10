@@ -4,6 +4,7 @@ import { useNovelStore } from '../../store/novel';
 import { useStyleStore } from '../../store/style';
 import { useShowStore } from '../../store/show';
 import { useLayoutStore } from '../../store/layout';
+import { useAutoReadStore } from '../../store/autoread';
 import { Bookmark } from '../../api/novel';
 import { useHotkeys } from '../../composables/useHotkeys';
 import { ElMessage, ElInput, ElDialog, ElButton } from 'element-plus';
@@ -18,6 +19,8 @@ const style_store = useStyleStore();
 const show_store = useShowStore();
 // P1-6：翻页热区开关 / 宽度配置
 const layout_store = useLayoutStore();
+// P2-7：自动阅读（分页模式：定时翻下一页，章末自动进入下一章）
+const auto_read_store = useAutoReadStore();
 const turn_zone_width = computed(() => `${Math.max(24, Math.min(160, layout_store.turnZoneWidth))}px`);
 
 const ref_div_content = ref() as Ref<HTMLElement>;
@@ -148,7 +151,12 @@ onUnmounted(() => {
 	resizeObserver?.disconnect();
 	if (resizeTimer) clearTimeout(resizeTimer);
 	if (wheelResetTimer) clearTimeout(wheelResetTimer);
+	// P2-7：注销自动阅读步进
+	unregister_auto_step();
 });
+
+// P2-7：自动阅读步进（分页模式：翻下一页，章末自动进入下一章）
+const unregister_auto_step = auto_read_store.register_step(() => void turnPage('next'));
 
 // P1-4：分页阅读器翻页键统一走 useHotkeys 注册表（输入框内不劫持、修饰键精确匹配由注册表处理）。
 // ←/→ 翻页、↑/↓ 同翻页（分页模式无滚动语义）、Space 下一页

@@ -3,6 +3,7 @@ import { computed, onBeforeMount, ref, watch } from 'vue';
 import { useStyleStore, PAPER_OPTIONS, PaperKind, TextAlign } from '../../store/style';
 import { useLayoutStore } from '../../store/layout';
 import { useNovelStore } from '../../store/novel';
+import { useAutoReadStore } from '../../store/autoread';
 import { Novel } from '../../api/novel';
 import { ElInputNumber, ElSelect, ElOption, ElSlider, ElSwitch, ElIcon, ElColorPicker, ElMessage } from 'element-plus';
 import { Close } from '@element-plus/icons-vue';
@@ -107,8 +108,16 @@ watch(
 		if (cf !== custom_fg.value) custom_fg.value = cf as string;
 	},
 );
-// P2-7 自动阅读占位开关（当前版本不可用，仅预留入口）
-const auto_read = ref(false);
+// P2-7：自动阅读（开关 + 速度）
+const auto_read_store = useAutoReadStore();
+const auto_read = computed({
+	get: () => auto_read_store.enabled,
+	set: (on: boolean) => auto_read_store.set_enabled(on),
+});
+const auto_read_speed = computed({
+	get: () => auto_read_store.speed,
+	set: (v: number) => auto_read_store.set_speed(v),
+});
 // P1-6：鼠标交互配置（layout store 本地持久化）
 const turn_zone_enabled = ref(layout_store.turnZoneEnabled);
 const turn_zone_width = ref(layout_store.turnZoneWidth);
@@ -275,12 +284,17 @@ function close() {
 					<el-option v-for="item in align_options" :key="item.value" :label="item.label" :value="item.value" />
 				</el-select>
 			</div>
-			<!-- P2-7 自动阅读占位入口（当前版本未实现，仅展示） -->
+			<!-- P2-7：自动阅读（滚动定时滚 / 分页定时翻，速度可调） -->
 			<div class="set_card">
 				<div class="label auto-row">
 					<span>自动阅读</span>
-					<el-switch v-model="auto_read" disabled size="small" title="即将推出（P2 自动阅读）" />
+					<el-switch v-model="auto_read" size="small" :disabled="!novel_store.isopen" title="打开书后可用" />
 				</div>
+				<template v-if="auto_read">
+					<el-slider v-model="auto_read_speed" :min="0.5" :max="15" :step="0.5" />
+					<div class="hint">每步 {{ auto_read_speed }} 秒：滚动模式匀速下滚，分页模式定时翻页</div>
+				</template>
+				<div v-else class="hint">打开书籍后可开启，滚动 / 分页模式分别自动滚动或翻页</div>
 			</div>
 			<!-- P1-6：鼠标低干扰交互配置 -->
 			<div class="set_card">

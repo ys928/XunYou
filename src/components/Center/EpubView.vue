@@ -3,6 +3,7 @@ import { Ref, computed, nextTick, onMounted, onUnmounted, reactive, ref, watch }
 import { useNovelStore } from '../../store/novel';
 import { useStyleStore } from '../../store/style';
 import { useShowStore } from '../../store/show';
+import { useAutoReadStore } from '../../store/autoread';
 import { build_cfi, resolve_cfi } from '../../reader/cfi';
 import { Bookmark } from '../../api/novel';
 import { useHotkeys } from '../../composables/useHotkeys';
@@ -55,9 +56,24 @@ onMounted(() => {
 onUnmounted(() => {
 	document.removeEventListener('click', on_document_click);
 	if (saveTimer) clearTimeout(saveTimer);
+	// P2-7：注销自动阅读步进
+	unregister_auto_step();
 	// 切换阅读模式 / 关闭时冲刷当前位置，保证滚动 → 分页切换不丢进度
 	if (novel_store.isopen && novel_store.format === 'epub') {
 		compute_and_save_cfi();
+	}
+});
+
+// P2-7：自动阅读步进（EPUB 滚动模式：匀速向下滚一屏的 12%，到章末自动进入下一章）
+const auto_read_store = useAutoReadStore();
+const unregister_auto_step = auto_read_store.register_step(() => {
+	const sc = scroller.value;
+	if (!sc) return;
+	const atBottom = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2;
+	if (atBottom) {
+		void novel_store.next_chapter();
+	} else {
+		sc.scrollBy({ top: Math.max(48, sc.clientHeight * 0.12), behavior: 'smooth' });
 	}
 });
 
