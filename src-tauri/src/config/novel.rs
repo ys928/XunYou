@@ -311,7 +311,11 @@ pub fn cfg_nov_remove_records(book_ids: Vec<String>, delete_files: bool) -> Resu
     if file_errors.is_empty() {
         Ok(ids.len())
     } else {
-        Err(format!("已移出 {} 条记录，但部分文件删除失败：{}", ids.len(), file_errors.join("；")))
+        Err(format!(
+            "已移出 {} 条记录，但部分文件删除失败：{}",
+            ids.len(),
+            file_errors.join("；")
+        ))
     }
 }
 
