@@ -160,6 +160,11 @@ function exit_select_mode() {
     selected_ids.value = new Set();
 }
 
+function toggle_manage_mode() {
+    if (select_mode.value) exit_select_mode();
+    else select_mode.value = true;
+}
+
 const selected_count = computed(() => selected_ids.value.size);
 
 // 移出书库：只删库内记录，绝不碰磁盘文件
@@ -361,45 +366,96 @@ function open_tag_from_menu() {
 
 <template>
     <div class="HistoryPanel panel-shell">
-        <div class="panel-title">{{ panel_title }}</div>
-        <div class="panel-search">
+        <!-- 书架：标题栏承载低频操作；历史：沿用纯标题 -->
+        <div class="panel-title" :class="{ 'panel-title--actions': variant === 'shelf' }">
+            <span class="panel-title-text">{{ panel_title }}</span>
+            <template v-if="variant === 'shelf'">
+                <span class="panel-title-rule" aria-hidden="true" />
+                <div class="title-actions">
+                    <button
+                        type="button"
+                        class="title-action"
+                        :disabled="importing"
+                        title="多选 TXT / EPUB 加入书库"
+                        @click="import_books"
+                    >
+                        {{ importing ? '导入中…' : '导入' }}
+                    </button>
+                    <button
+                        type="button"
+                        class="title-action"
+                        :class="{ active: select_mode }"
+                        :title="select_mode ? '退出批量管理' : '批量移出或删除书籍'"
+                        @click="toggle_manage_mode"
+                    >
+                        {{ select_mode ? '完成' : '管理' }}
+                    </button>
+                </div>
+            </template>
+        </div>
+        <div class="panel-search" :class="{ 'panel-search--tight': variant === 'shelf' }">
             <el-input v-model="search_input" class="panel-search-input" placeholder="搜索书名" clearable />
         </div>
-        <div class="panel-import">
+        <!-- 历史记录：导入仍用主按钮；书架入口已移到标题栏 -->
+        <div v-if="variant !== 'shelf'" class="panel-import">
             <button class="import-btn" :disabled="importing" title="多选 TXT / EPUB 一次加入书库" @click="import_books">
                 {{ importing ? '导入中…' : '导入书籍' }}
             </button>
         </div>
-        <!-- P2-3：书架工具条 —— 排序 + 视图切换 -->
-        <div v-if="variant === 'shelf'" class="shelf-toolbar">
-            <el-select v-model="library_store.sort" size="small" class="sort-select">
-                <el-option label="最近阅读" value="recent" />
-                <el-option label="书名" value="title" />
-                <el-option label="进度" value="progress" />
-            </el-select>
-            <div class="view-toggle">
-                <button class="vt-btn" :class="{ active: view_mode === 'list' }" title="列表视图" @click="library_store.viewMode = 'list'">
-                    <el-icon size="13"><svg viewBox="0 0 1024 1024"><path d="M384 192h576q16 0 16 16t-16 16H384q-16 0-16-16t16-16zm0 304h576q16 0 16 16t-16 16H384q-16 0-16-16t16-16zm0 304h576q16 0 16 16t-16 16H384q-16 0-16-16t16-16zM64 192h64v32H64v-32zm0 304h64v32H64v-32zm0 304h64v32H64v-32z" fill="currentColor"/></svg></el-icon>
-                </button>
-                <button class="vt-btn" :class="{ active: view_mode === 'grid' }" title="网格视图" @click="library_store.viewMode = 'grid'">
-                    <el-icon size="13"><svg viewBox="0 0 1024 1024"><path d="M448 128v320H128V128h320zm448 0v320H576V128h320zM448 576v320H128V576h320zm448 0v320H576V576h320z" fill="currentColor"/></svg></el-icon>
-                </button>
-            </div>
-            <!-- P2-5：多选模式开关 -->
-            <button class="vt-btn multi-btn" :class="{ active: select_mode }" title="多选管理" @click="select_mode ? exit_select_mode() : (select_mode = true)">
-                <el-icon size="13"><svg viewBox="0 0 1024 1024"><path d="M406 658l272-272 60 60-332 333-176-176 60-60 116 115zm118-530a384 384 0 1 1 0 768 384 384 0 0 1 0-768zm0 64a320 320 0 1 0 0 640 320 320 0 0 0 0-640z" fill="currentColor"/></svg></el-icon>
-            </button>
+        <!-- 书架 · 管理模式：替换整理条，操作贴近列表 -->
+        <div v-if="variant === 'shelf' && select_mode" class="manage-bar">
+            <template v-if="selected_count > 0">
+                <button type="button" class="batch-btn safe" @click="batch_remove">移出（{{ selected_count }}）</button>
+                <button type="button" class="batch-btn danger" @click="batch_delete_files">删文件</button>
+            </template>
+            <span v-else class="batch-hint">点击书籍勾选，再进行批量操作</span>
+            <button type="button" class="batch-btn ghost" @click="exit_select_mode">取消</button>
         </div>
-        <!-- P2-4：标签筛选 chips（书架） -->
-        <div v-if="variant === 'shelf' && all_tags.length > 0" class="tag-filter">
-            <button class="tag-chip" :class="{ on: filter_tag === '' }" @click="library_store.filterTag = ''">全部</button>
-            <button
-                v-for="t in all_tags"
-                :key="t"
-                class="tag-chip"
-                :class="{ on: filter_tag === t }"
-                @click="library_store.filterTag = filter_tag === t ? '' : t"
-            >{{ t }}</button>
+        <!-- 书架 · 浏览模式：单行整理 + 标签仅在需要时出现 -->
+        <div v-else-if="variant === 'shelf'" class="shelf-meta">
+            <div class="shelf-meta-row">
+                <span class="meta-label">排序</span>
+                <el-select v-model="library_store.sort" class="panel-sort-select panel-sort-select--compact meta-sort">
+                    <el-option label="最近阅读" value="recent" />
+                    <el-option label="书名" value="title" />
+                    <el-option label="进度" value="progress" />
+                </el-select>
+                <div class="view-toggle" role="group" aria-label="书架视图">
+                    <button
+                        type="button"
+                        class="seg-btn"
+                        :class="{ active: view_mode === 'list' }"
+                        title="列表视图"
+                        @click="library_store.viewMode = 'list'"
+                    >
+                        <el-icon :size="14"><svg viewBox="0 0 1024 1024"><path d="M384 192h576q16 0 16 16t-16 16H384q-16 0-16-16t16-16zm0 304h576q16 0 16 16t-16 16H384q-16 0-16-16t16-16zm0 304h576q16 0 16 16t-16 16H384q-16 0-16-16t16-16zM64 192h64v32H64v-32zm0 304h64v32H64v-32zm0 304h64v32H64v-32z" fill="currentColor"/></svg></el-icon>
+                        <span>列表</span>
+                    </button>
+                    <button
+                        type="button"
+                        class="seg-btn"
+                        :class="{ active: view_mode === 'grid' }"
+                        title="网格视图"
+                        @click="library_store.viewMode = 'grid'"
+                    >
+                        <el-icon :size="14"><svg viewBox="0 0 1024 1024"><path d="M448 128v320H128V128h320zm448 0v320H576V128h320zM448 576v320H128V576h320zm448 0v320H576V576h320z" fill="currentColor"/></svg></el-icon>
+                        <span>网格</span>
+                    </button>
+                </div>
+            </div>
+            <div v-if="all_tags.length > 0" class="tag-filter tag-filter--scroll">
+                <span class="meta-label tag-label">标签</span>
+                <div class="tag-scroll">
+                    <button class="tag-chip" :class="{ on: filter_tag === '' }" @click="library_store.filterTag = ''">全部</button>
+                    <button
+                        v-for="t in all_tags"
+                        :key="t"
+                        class="tag-chip"
+                        :class="{ on: filter_tag === t }"
+                        @click="library_store.filterTag = filter_tag === t ? '' : t"
+                    >{{ t }}</button>
+                </div>
+            </div>
         </div>
         <div class="panel-list">
             <el-scrollbar>
@@ -473,15 +529,6 @@ function open_tag_from_menu() {
                 </div>
             </el-scrollbar>
         </div>
-        <!-- P2-5：批量操作栏（明确区分「移出书库」与「删除文件」） -->
-        <div v-if="variant === 'shelf' && select_mode" class="batch-bar">
-            <template v-if="selected_count > 0">
-                <button class="batch-btn safe" @click="batch_remove">移出书库（{{ selected_count }}）</button>
-                <button class="batch-btn danger" @click="batch_delete_files">删除本地文件</button>
-            </template>
-            <span v-else class="batch-hint">单击条目勾选，再选择操作</span>
-            <button class="batch-btn ghost" @click="exit_select_mode">取消</button>
-        </div>
         <div class="ctx-menu" ref="dev_menu" v-show="is_show_menu">
             <div class="item" @click="relocate_record">重新定位</div>
             <!-- P2-4：标签管理入口 -->
@@ -519,6 +566,63 @@ function open_tag_from_menu() {
 
 <style scoped lang="scss">
 .HistoryPanel {
+    .panel-title--actions {
+        &::after {
+            display: none;
+        }
+
+        .panel-title-rule {
+            flex: 1;
+            height: 1px;
+            background: linear-gradient(90deg, var(--border-color), transparent);
+        }
+
+        .title-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .title-action {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 3px 10px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            background: transparent;
+            color: var(--text-color1);
+            font-size: 11px;
+            line-height: 1.2;
+            cursor: pointer;
+            transition:
+                background-color 0.18s var(--ease),
+                color 0.18s var(--ease),
+                border-color 0.18s var(--ease);
+
+            &:hover:not(:disabled) {
+                background: var(--hover-color);
+                color: var(--text-color);
+            }
+
+            &:disabled {
+                opacity: 0.6;
+                cursor: default;
+            }
+
+            &.active {
+                background: var(--accent-soft);
+                border-color: color-mix(in srgb, var(--accent) 55%, var(--border-color));
+                color: var(--accent-strong);
+            }
+        }
+    }
+
+    .panel-search--tight {
+        padding-bottom: 8px;
+    }
+
     .panel-import {
         flex-shrink: 0;
         padding: 0 12px 10px;
@@ -546,45 +650,122 @@ function open_tag_from_menu() {
         }
     }
 
-    // P2-3：排序 + 视图切换工具条
-    .shelf-toolbar {
+    // 书架 · 浏览态：单行整理 + 可选标签横滑
+    .shelf-meta {
+        flex-shrink: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 0 12px 10px;
+    }
+
+    .shelf-meta-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .meta-label {
+        flex-shrink: 0;
+        font-size: 11px;
+        color: var(--text-color1);
+        letter-spacing: 0.02em;
+    }
+
+    .meta-sort {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .view-toggle {
+        flex-shrink: 0;
+        display: flex;
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-sm);
+        overflow: hidden;
+        background: var(--surface);
+
+        .seg-btn {
+            min-height: 32px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            padding: 0 8px;
+            border: none;
+            background: transparent;
+            color: var(--text-color1);
+            font-size: 11px;
+            line-height: 1;
+            cursor: pointer;
+            transition:
+                background-color 0.18s var(--ease),
+                color 0.18s var(--ease);
+
+            &:not(:last-child) {
+                border-right: 1px solid var(--border-color);
+            }
+
+            &:hover {
+                background: var(--hover-color);
+                color: var(--text-color);
+            }
+
+            &.active {
+                background: var(--active-color);
+                color: var(--accent-strong);
+            }
+        }
+    }
+
+    .manage-bar {
         flex-shrink: 0;
         display: flex;
         align-items: center;
         gap: 8px;
-        padding: 0 12px 10px;
+        margin: 0 12px 10px;
+        padding: 8px 10px;
+        border-radius: var(--radius-sm);
+        border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border-color));
+        background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface));
 
-        .sort-select {
+        .batch-hint {
             flex: 1;
-            min-width: 0;
+            font-size: 11px;
+            color: var(--text-color1);
         }
 
-        .view-toggle {
-            display: flex;
-            border: 1px solid var(--border-color);
+        .batch-btn {
+            padding: 5px 10px;
             border-radius: var(--radius-sm);
-            overflow: hidden;
+            border: 1px solid var(--border-color);
+            background: var(--surface-raised);
+            color: var(--text-color1);
+            font-size: 11px;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
 
-            .vt-btn {
-                width: 26px;
-                height: 24px;
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                border: none;
-                background: var(--surface-raised);
-                color: var(--text-color1);
-                cursor: pointer;
-                transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
+            &:hover {
+                color: var(--text-color);
+            }
+
+            &.safe:hover {
+                border-color: color-mix(in srgb, var(--accent) 55%, var(--border-color));
+                color: var(--accent-strong);
+            }
+
+            &.danger {
+                color: var(--error-color);
 
                 &:hover {
-                    color: var(--text-color);
+                    background: color-mix(in srgb, var(--error-color) 14%, transparent);
                 }
+            }
 
-                &.active {
-                    background: var(--active-color);
-                    color: var(--accent-strong);
-                }
+            &.ghost {
+                margin-left: auto;
             }
         }
     }
@@ -596,6 +777,38 @@ function open_tag_from_menu() {
         flex-wrap: wrap;
         gap: 6px;
         padding: 0 12px 10px;
+
+        &--scroll {
+            align-items: center;
+            flex-wrap: nowrap;
+            gap: 8px;
+            padding: 0;
+            min-width: 0;
+
+            .tag-label {
+                align-self: center;
+            }
+
+            .tag-scroll {
+                flex: 1;
+                min-width: 0;
+                display: flex;
+                flex-wrap: nowrap;
+                gap: 6px;
+                overflow-x: auto;
+                padding-bottom: 2px;
+                scrollbar-width: thin;
+
+                &::-webkit-scrollbar {
+                    height: 4px;
+                }
+
+                &::-webkit-scrollbar-thumb {
+                    background: var(--border-color);
+                    border-radius: 999px;
+                }
+            }
+        }
     }
 
     .tag-chip {
@@ -689,63 +902,6 @@ function open_tag_from_menu() {
 
     .grid-item .cover {
         position: relative;
-    }
-
-    .batch-bar {
-        flex-shrink: 0;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 8px 12px 10px;
-        border-top: 1px solid var(--border-color);
-
-        .batch-hint {
-            flex: 1;
-            font-size: 11px;
-            color: var(--text-color1);
-        }
-
-        .batch-btn {
-            padding: 4px 10px;
-            border-radius: var(--radius-sm);
-            border: 1px solid var(--border-color);
-            background: var(--surface-raised);
-            color: var(--text-color1);
-            font-size: 11px;
-            cursor: pointer;
-            white-space: nowrap;
-            transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
-
-            &:hover {
-                color: var(--text-color);
-            }
-
-            &.safe:hover {
-                border-color: color-mix(in srgb, var(--accent) 55%, var(--border-color));
-                color: var(--accent-strong);
-            }
-
-            &.danger {
-                color: var(--error-color);
-
-                &:hover {
-                    background: color-mix(in srgb, var(--error-color) 14%, transparent);
-                }
-            }
-
-            &.ghost {
-                margin-left: auto;
-            }
-        }
-    }
-
-    .multi-btn {
-        flex-shrink: 0;
-
-        &.active {
-            background: var(--active-color);
-            color: var(--accent-strong);
-        }
     }
 
     .panel-item {
