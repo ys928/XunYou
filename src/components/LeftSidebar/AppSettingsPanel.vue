@@ -4,12 +4,17 @@
 // P1-4：新增快捷键只读键位表 + 冲突提示（自定义改键在 P2-10）
 import Toolbox from './Toolbox.vue';
 import { useLayoutStore } from '../../store/layout';
+import { useNovelStore } from '../../store/novel';
+import { useStatsStore } from '../../store/stats';
 import { DEFAULT_HOTKEY_TABLE, detect_hotkey_conflicts } from '../../composables/useHotkeys';
 import { computed } from 'vue';
 import { ElIcon } from 'element-plus';
 import { Setting, Warning } from '@element-plus/icons-vue';
 
 const layout_store = useLayoutStore();
+const novel_store = useNovelStore();
+// P2-8：阅读统计（今日时长 / 累计时长 / 当前书完成度）
+const stats_store = useStatsStore();
 
 // 注册表冲突检测（实时）：正常情况下默认键位表互不冲突，出现重复注册时提示
 const conflicts = computed(() => detect_hotkey_conflicts());
@@ -18,6 +23,22 @@ const conflicts = computed(() => detect_hotkey_conflicts());
 <template>
     <div class="AppSettingsPanel panel-shell">
         <div class="panel-title">应用设置</div>
+        <!-- P2-8：阅读统计（本地聚合） -->
+        <div class="section-label">阅读统计</div>
+        <div class="stats-box">
+            <div class="stat-row">
+                <span class="stat-label">今日阅读</span>
+                <span class="stat-value">{{ stats_store.today_label }}</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label">累计阅读</span>
+                <span class="stat-value">{{ stats_store.total_label }}</span>
+            </div>
+            <div v-if="novel_store.isopen" class="stat-row">
+                <span class="stat-label">{{ novel_store.name }} · 完成度</span>
+                <span class="stat-value">{{ novel_store.progress_pct }}%</span>
+            </div>
+        </div>
         <div class="section-label">阅读排版</div>
         <div class="drawer-entry">
             <button class="entry-btn" @click="layout_store.set_settings_open(true)">
@@ -50,6 +71,39 @@ const conflicts = computed(() => detect_hotkey_conflicts());
         font-size: 11px;
         letter-spacing: 0.06em;
         color: var(--text-color1);
+    }
+
+    // P2-8：阅读统计
+    .stats-box {
+        flex-shrink: 0;
+        margin: 0 12px 10px;
+        padding: 8px 12px;
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-md);
+        background: var(--surface-raised);
+
+        .stat-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 3px 0;
+            font-size: 12px;
+            color: var(--text-color1);
+
+            .stat-label {
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .stat-value {
+                flex-shrink: 0;
+                color: var(--text-color);
+                font-variant-numeric: tabular-nums;
+            }
+        }
     }
 
     .drawer-entry {
