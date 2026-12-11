@@ -18,6 +18,7 @@
         "title": "寻幽",
         "width": 900,
         "height": 530,
+        "visible": false,
         "decorations": false,
         "transparent": true
       }
