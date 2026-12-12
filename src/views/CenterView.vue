@@ -104,7 +104,7 @@ async function fun_open_book(path: string) {
 function on_center_click(e: MouseEvent) {
 	const target = e.target instanceof HTMLElement ? e.target : null;
 	if (!target) return;
-	if (target.closest('.turn-zone, .ctx-menu, .el-dialog, .el-message-box, button, a, input, textarea')) {
+	if (target.closest('.turn-zone, .ctx-menu, .selection-action-menu, .el-dialog, .el-message-box, button, a, input, textarea')) {
 		return;
 	}
 	if (window.getSelection()?.toString()) return;

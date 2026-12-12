@@ -7,8 +7,9 @@ import { useAutoReadStore } from '../../store/autoread';
 import { useLayoutStore } from '../../store/layout';
 import { build_cfi, resolve_cfi } from '../../reader/cfi';
 import { Bookmark } from '../../api/novel';
-import { epubChapterHtmlWithHighlights } from '../../reader/highlights';
+import { captureEpubSelection, epubChapterHtmlWithHighlights } from '../../reader/highlights';
 import { useHighlightCapture } from '../../composables/useHighlightCapture';
+import SelectionActionMenu from './SelectionActionMenu.vue';
 import { useHotkeys } from '../../composables/useHotkeys';
 import { ElMessage, ElInput, ElDialog, ElButton } from 'element-plus';
 
@@ -49,9 +50,6 @@ const {
 	cancel_highlight,
 } = useHighlightCapture(() => content.value);
 
-// ---- 书签（右键添加） ----
-const dev_menu = ref() as Ref<HTMLElement>;
-const is_show_menu = ref(false);
 const show_edit_remark = ref(false);
 const bookmark_form = reactive({
 	id: '',
@@ -63,15 +61,8 @@ const bookmark_form = reactive({
 	cfi: null as string | null,
 });
 
-function on_document_click(e: MouseEvent) {
-	if (dev_menu.value && !dev_menu.value.contains(e.target as Node)) {
-		is_show_menu.value = false;
-	}
-}
-
 onMounted(() => {
 	novel_store.set_jump_fun(fun_jump);
-	document.addEventListener('click', on_document_click);
 	void nextTick().then(() => restore_pending());
 	const sc = scroller.value;
 	if (sc) {
@@ -112,7 +103,6 @@ watch(
 );
 
 onUnmounted(() => {
-	document.removeEventListener('click', on_document_click);
 	resizeObserver?.disconnect();
 	if (resizeTimer) clearTimeout(resizeTimer);
 	if (chromeSettleTimer) clearTimeout(chromeSettleTimer);
@@ -314,14 +304,6 @@ function on_content_click(e: MouseEvent) {
 	if (a) e.preventDefault();
 }
 
-// ---- 右键书签 ----
-function on_context_menu(e: MouseEvent) {
-	if (!dev_menu.value) return;
-	dev_menu.value.style.left = e.pageX + 'px';
-	dev_menu.value.style.top = e.pageY + 'px';
-	is_show_menu.value = true;
-}
-
 function getCurrentDateTime() {
 	const d = new Date();
 	const pad = (n: number) => String(n).padStart(2, '0');
@@ -337,15 +319,19 @@ function generateUUID() {
 }
 
 function fun_add_bookmark() {
-	const sel = (window.getSelection()?.toString() || '').trim();
+	if (!content.value) return;
+	const cap = captureEpubSelection(content.value, novel_store.cur_ch_idx);
+	if (!cap) {
+		ElMessage.info('请先选中正文');
+		return;
+	}
 	bookmark_form.id = generateUUID();
 	bookmark_form.chapter = novel_store.cur_ch_idx;
 	bookmark_form.line = 0;
 	bookmark_form.datetime = getCurrentDateTime();
-	bookmark_form.content = sel.slice(0, 50) || chapter_title.value;
-	bookmark_form.cfi = novel_store.epub_cfi || null;
+	bookmark_form.content = cap.text.slice(0, 50) || chapter_title.value;
+	bookmark_form.cfi = cap.cfi_start || novel_store.epub_cfi || null;
 	show_edit_remark.value = true;
-	is_show_menu.value = false;
 }
 
 async function on_positive_click() {
@@ -382,15 +368,11 @@ function on_negative_click() {
 						:style="style_store.style"
 						v-html="display_html"
 						@click="on_content_click"
-						@contextmenu="on_context_menu"
 					/>
 				</div>
 			</div>
 		</div>
-		<div class="ctx-menu" ref="dev_menu" v-show="is_show_menu">
-			<div class="item" @click="fun_add_bookmark">添加书签</div>
-			<div class="item" @click="begin_highlight">添加高亮</div>
-		</div>
+		<SelectionActionMenu :get-root="() => content" @bookmark="fun_add_bookmark" @highlight="begin_highlight" />
 		<el-dialog v-model="highlight_dialog" width="420" class="bookmark-dialog">
 			<template #header>
 				<div>高亮标注</div>

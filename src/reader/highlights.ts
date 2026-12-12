@@ -105,6 +105,29 @@ function lineIndexFromNode(container: HTMLElement, node: Node): number | null {
 }
 
 /** 从阅读区选区解析 TXT 章内字符区间（与 paginate lineCharOffset 一致：行首尾相接无分隔符） */
+/** 章内字符偏移对应的行索引（与 lineCharOffset 累加规则一致） */
+export function txtLineIndexAtChar(lines: string[], charIndex: number): number {
+	let acc = 0;
+	for (let i = 0; i < lines.length; i++) {
+		if (charIndex < acc + lines[i].length) return i;
+		acc += lines[i].length;
+	}
+	return Math.max(0, lines.length - 1);
+}
+
+/** 从当前选区解析 TXT 书签锚点（行 + 摘要） */
+export function txtBookmarkFromSelection(
+	contentRoot: HTMLElement,
+	lines: string[],
+): { line: number; content: string } | null {
+	const cap = captureTxtSelection(contentRoot, lines);
+	if (!cap) return null;
+	return {
+		line: txtLineIndexAtChar(lines, cap.start),
+		content: cap.text.slice(0, 50),
+	};
+}
+
 export function captureTxtSelection(
 	contentRoot: HTMLElement,
 	lines: string[],

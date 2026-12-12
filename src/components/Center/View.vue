@@ -19,13 +19,16 @@ import {
 	paginateChapterWithAnchor,
 } from '../../reader/paginate';
 import {
+	captureEpubSelection,
 	chapterHighlights,
 	epubChapterHtmlWithHighlights,
 	highlightSegmentHtml,
 	lineCharStarts,
 	segmentHighlightRanges,
+	txtBookmarkFromSelection,
 } from '../../reader/highlights';
 import { useHighlightCapture } from '../../composables/useHighlightCapture';
+import SelectionActionMenu from './SelectionActionMenu.vue';
 import { findEpubPageByCfi, paginateEpubChapter } from '../../reader/epubPaginate';
 import {
 	type PageTopAnchor,
@@ -77,16 +80,7 @@ const ref_body = ref() as Ref<HTMLElement>;
 const ref_measure = ref() as Ref<HTMLElement>;
 const ref_flip = ref() as Ref<HTMLElement>;
 
-const dev_menu = ref() as Ref<HTMLElement>;
-
-const is_show_menu = ref(false);
 const show_edit_remark = ref(false);
-
-function on_document_click(e: MouseEvent) {
-	if (dev_menu.value !== undefined && dev_menu.value !== null && !dev_menu.value.contains(e.target as Node)) {
-		is_show_menu.value = false;
-	}
-}
 
 const bookmark: Bookmark = reactive({
 	id: '',
@@ -97,8 +91,6 @@ const bookmark: Bookmark = reactive({
 	content: '',
 	cfi: null as string | null,
 });
-
-let p_div: EventTarget | null;
 
 type PageView = {
 	page: ReaderPage;
@@ -164,7 +156,6 @@ function isTypingTarget(target: EventTarget | null): boolean {
 onMounted(async () => {
 	novel_store.set_jump_fun(fun_jump);
 
-	document.addEventListener('click', on_document_click);
 
 	const target = ref_book.value || ref_stage.value;
 	if (target) {
@@ -213,7 +204,6 @@ watch(
 );
 
 onUnmounted(() => {
-	document.removeEventListener('click', on_document_click);
 	resizeObserver?.disconnect();
 	if (resizeTimer) clearTimeout(resizeTimer);
 	if (chromeSettleTimer) clearTimeout(chromeSettleTimer);
@@ -798,50 +788,42 @@ function on_wheel(e: WheelEvent) {
 	}
 }
 
-function on_context_menu(e: MouseEvent) {
-	if (!dev_menu.value) return;
-	dev_menu.value.style.left = e.pageX + 'px';
-	dev_menu.value.style.top = e.pageY + 'px';
-	is_show_menu.value = true;
-	p_div = e.target;
-}
-
 function on_turn_click(dir: 'next' | 'prev') {
 	if (window.getSelection()?.toString()) return;
 	turnPage(dir);
 }
 
 async function fun_add_bookmark() {
+	if (!ref_body.value) return;
 	if (novel_store.format === 'epub') {
-		// EPUB：以当前页起始 CFI 定位（分页粒度），内容取选中文本或章节标题
-		const sel = (window.getSelection()?.toString() || '').trim();
+		const cap = captureEpubSelection(ref_body.value, novel_store.cur_ch_idx);
+		if (!cap) {
+			ElMessage.info('请先选中正文');
+			return;
+		}
 		bookmark.id = generateUUID();
 		bookmark.chapter = novel_store.cur_ch_idx;
 		bookmark.line = 0;
 		bookmark.datetime = getCurrentDateTime();
-		bookmark.content = sel.slice(0, 50) || chapter_title.value;
+		bookmark.content = cap.text.slice(0, 50) || chapter_title.value;
 		bookmark.label = '';
-		bookmark.cfi = novel_store.epub_cfi || null;
-		is_show_menu.value = false;
+		bookmark.cfi = cap.cfi_start || novel_store.epub_cfi || null;
 		show_edit_remark.value = true;
 		return;
 	}
-	const host = p_div instanceof HTMLElement ? (p_div.closest('.line') as HTMLElement | null) : null;
-	const attr = host?.dataset.line;
-	const cur_p = attr !== undefined ? Number(attr) : -1;
-	if (cur_p < 0 || Number.isNaN(cur_p)) {
-		is_show_menu.value = false;
-		ElMessage.info('右键到指定的内容才可添加标签');
+	const anchor = txtBookmarkFromSelection(ref_body.value, novel_store.show_chapter.lines);
+	if (!anchor) {
+		ElMessage.info('请先选中正文');
 		return;
 	}
 	bookmark.id = generateUUID();
 	bookmark.chapter = novel_store.cur_ch_idx;
-	bookmark.line = cur_p;
+	bookmark.line = anchor.line;
 	bookmark.datetime = getCurrentDateTime();
-	bookmark.content = (novel_store.show_chapter.lines[cur_p] || '').trim();
+	bookmark.content = anchor.content;
+	bookmark.label = '';
 	bookmark.cfi = null;
 	show_edit_remark.value = true;
-	is_show_menu.value = false;
 }
 
 function getCurrentDateTime() {
@@ -915,7 +897,7 @@ async function onPositiveClick() {
 					}"
 				>
 					<div class="face front">
-						<div class="sheet-inner" ref="ref_div_content" @contextmenu="on_context_menu">
+						<div class="sheet-inner" ref="ref_div_content">
 							<div class="running-head">{{ frontView.page.title }}</div>
 							<div
 								class="sheet-body"
@@ -955,10 +937,7 @@ async function onPositiveClick() {
 			<div class="edge-cover" />
 		</div>
 		<div class="pager-measure" ref="ref_measure" :style="style_store.style" aria-hidden="true" />
-		<div class="ctx-menu" ref="dev_menu" v-show="is_show_menu">
-			<div class="item" @click="fun_add_bookmark">添加书签</div>
-			<div class="item" @click="begin_highlight">添加高亮</div>
-		</div>
+		<SelectionActionMenu :get-root="() => ref_body" @bookmark="fun_add_bookmark" @highlight="begin_highlight" />
 		<el-dialog v-model="highlight_dialog" width="420" class="bookmark-dialog">
 			<template #header>
 				<div>高亮标注</div>

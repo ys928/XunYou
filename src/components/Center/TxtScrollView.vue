@@ -13,8 +13,10 @@ import {
 	highlightSegmentHtml,
 	lineCharStarts,
 	segmentHighlightRanges,
+	txtBookmarkFromSelection,
 } from '../../reader/highlights';
 import { useHighlightCapture } from '../../composables/useHighlightCapture';
+import SelectionActionMenu from './SelectionActionMenu.vue';
 
 const SAVE_DEBOUNCE_MS = 500;
 const RESIZE_WAIT_MS = 200;
@@ -59,10 +61,11 @@ const {
 	cancel_highlight,
 } = useHighlightCapture(() => scroller.value?.querySelector('.txt-content') as HTMLElement | null);
 
-// ---- 书签（右键添加） ----
-const dev_menu = ref() as Ref<HTMLElement>;
-const is_show_menu = ref(false);
 const show_edit_remark = ref(false);
+
+function txt_content_root(): HTMLElement | null {
+	return scroller.value?.querySelector('.txt-content') as HTMLElement | null;
+}
 const bookmark_form = reactive({
 	id: '',
 	chapter: 0,
@@ -73,15 +76,8 @@ const bookmark_form = reactive({
 	cfi: null as string | null,
 });
 
-function on_document_click(e: MouseEvent) {
-	if (dev_menu.value && !dev_menu.value.contains(e.target as Node)) {
-		is_show_menu.value = false;
-	}
-}
-
 onMounted(() => {
 	novel_store.set_jump_fun(fun_jump);
-	document.addEventListener('click', on_document_click);
 	void nextTick().then(() => restore_pending());
 	const sc = scroller.value;
 	if (sc) {
@@ -110,7 +106,6 @@ watch(
 );
 
 onUnmounted(() => {
-	document.removeEventListener('click', on_document_click);
 	resizeObserver?.disconnect();
 	if (resizeTimer) clearTimeout(resizeTimer);
 	if (chromeSettleTimer) clearTimeout(chromeSettleTimer);
@@ -332,17 +327,6 @@ async function fun_jump(chap: number, line: number) {
 	await novel_store.set_show_chapter(chap);
 }
 
-// ---- 右键书签 ----
-function on_context_menu(e: MouseEvent) {
-	if (!dev_menu.value) return;
-	dev_menu.value.style.left = e.pageX + 'px';
-	dev_menu.value.style.top = e.pageY + 'px';
-	is_show_menu.value = true;
-	p_div_target = e.target;
-}
-
-let p_div_target: EventTarget | null = null;
-
 function getCurrentDateTime() {
 	const d = new Date();
 	const pad = (n: number) => String(n).padStart(2, '0');
@@ -358,23 +342,20 @@ function generateUUID() {
 }
 
 function fun_add_bookmark() {
-	const host = p_div_target instanceof HTMLElement ? (p_div_target.closest('.line') as HTMLElement | null) : null;
-	const attr = host?.dataset.line;
-	const cur_p = attr !== undefined ? Number(attr) : -1;
-	if (cur_p < 0 || Number.isNaN(cur_p)) {
-		is_show_menu.value = false;
-		ElMessage.info('右键到指定的内容才可添加标签');
+	const root = txt_content_root();
+	if (!root) return;
+	const anchor = txtBookmarkFromSelection(root, novel_store.show_chapter.lines);
+	if (!anchor) {
+		ElMessage.info('请先选中正文');
 		return;
 	}
-	const sel = (window.getSelection()?.toString() || '').trim();
 	bookmark_form.id = generateUUID();
 	bookmark_form.chapter = novel_store.cur_ch_idx;
-	bookmark_form.line = cur_p;
+	bookmark_form.line = anchor.line;
 	bookmark_form.datetime = getCurrentDateTime();
-	bookmark_form.content = sel.slice(0, 50) || (novel_store.show_chapter.lines[cur_p] || '').trim();
+	bookmark_form.content = anchor.content;
 	bookmark_form.cfi = null;
 	show_edit_remark.value = true;
-	is_show_menu.value = false;
 }
 
 async function on_positive_click() {
@@ -405,7 +386,7 @@ function on_negative_click() {
 			<div class="txt-scroller" ref="scroller" @scroll="on_scroll">
 				<div class="txt-page">
 					<div class="txt-chapter-title">{{ chapter_title }}</div>
-					<div class="txt-content" :style="style_store.style" @contextmenu="on_context_menu">
+					<div class="txt-content" :style="style_store.style">
 						<div
 							v-for="(ln, i) in novel_store.show_chapter.lines"
 							:key="i"
@@ -417,10 +398,7 @@ function on_negative_click() {
 				</div>
 			</div>
 		</div>
-		<div class="ctx-menu" ref="dev_menu" v-show="is_show_menu">
-			<div class="item" @click="fun_add_bookmark">添加书签</div>
-			<div class="item" @click="begin_highlight">添加高亮</div>
-		</div>
+		<SelectionActionMenu :get-root="txt_content_root" @bookmark="fun_add_bookmark" @highlight="begin_highlight" />
 		<el-dialog v-model="highlight_dialog" width="420" class="bookmark-dialog">
 			<template #header>
 				<div>高亮标注</div>

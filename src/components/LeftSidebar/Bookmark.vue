@@ -215,7 +215,7 @@ async function del_mark() {
                     </el-popover>
                 </template>
                 <div v-else class="panel-empty">
-                    {{ scope === 'book' ? '暂无书签\nCtrl+B 或正文右键可添加' : '全部书籍暂无书签' }}
+                    {{ scope === 'book' ? '暂无书签\nCtrl+B 或选中正文后添加' : '全部书籍暂无书签' }}
                 </div>
             </el-scrollbar>
         </div>

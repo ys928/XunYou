@@ -286,7 +286,7 @@ async function export_as(fmt: 'json' | 'md' | 'txt') {
 					</el-popover>
 				</template>
 				<div v-else class="panel-empty">
-					{{ scope === 'book' ? '暂无标注\n选中正文后右键「添加高亮」' : '全部书籍暂无标注' }}
+					{{ scope === 'book' ? '暂无标注\n选中正文后会显示「添加高亮」' : '全部书籍暂无标注' }}
 				</div>
 			</el-scrollbar>
 		</div>
