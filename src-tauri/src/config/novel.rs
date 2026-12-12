@@ -5,6 +5,24 @@ use std::sync::Arc;
 
 use super::{get_config, with_config, with_config_deferred};
 
+/// 正文高亮标注（TXT 用章内字符区间；EPUB 用 CFI 起止）
+#[derive(Debug, Serialize, Deserialize, Clone, Default, PartialEq)]
+pub struct Highlight {
+    pub id: String,
+    pub label: String,
+    pub chapter: u64,
+    pub datetime: String,
+    pub content: String,
+    #[serde(default)]
+    pub start_char: Option<u64>,
+    #[serde(default)]
+    pub end_char: Option<u64>,
+    #[serde(default)]
+    pub cfi_start: Option<String>,
+    #[serde(default)]
+    pub cfi_end: Option<String>,
+}
+
 #[derive(Debug, Serialize, Deserialize, Clone, Default, PartialEq)]
 pub struct Bookmark {
     pub id: String,       //识别该书签的唯一id
@@ -67,6 +85,9 @@ pub struct NovelInfo {
     #[serde(default)]
     pub tags: Vec<String>,
     pub bookmarks: Vec<Bookmark>,
+    /// 正文高亮与备注（阶段 B）
+    #[serde(default)]
+    pub highlights: Vec<Highlight>,
     pub record: Progress,
     /// 阅读进度百分比（0-100，M6 书库展示）；未读过为 None
     #[serde(default)]
@@ -148,6 +169,7 @@ pub fn add_nov_record(path: &str, encoding: Option<&str>) -> String {
             last_read_at: None,
             tags: Vec::new(),
             bookmarks: Vec::new(),
+            highlights: Vec::new(),
             record: Progress::default(),
             progress_pct: None,
             position: None,
@@ -232,6 +254,7 @@ fn push_new_book_record(cfg: &mut super::AppConfigInfo, path: &str) {
         last_read_at: None,
         tags: Vec::new(),
         bookmarks: Vec::new(),
+        highlights: Vec::new(),
         record: Progress::default(),
         progress_pct: None,
         position: None,
@@ -465,6 +488,49 @@ pub fn cfg_nov_edit_bookmark(book_id: String, id: String, label: String) -> bool
 #[tauri::command(async)]
 pub fn cfg_nov_del_bookmark(book_id: String, id: String) {
     del_nov_bookmark(&book_id, &id);
+}
+
+pub fn get_nov_highlights(book_id: &str) -> Vec<Highlight> {
+    get_novel_record_by_id(book_id)
+        .map(|n| n.highlights)
+        .unwrap_or_default()
+}
+
+pub fn add_nov_highlight(book_id: &str, highlight: Highlight) {
+    with_config(|cfg| {
+        if let Some(nov) = cfg.record.iter_mut().find(|r| r.book_id == book_id) {
+            nov.highlights.push(highlight);
+        }
+    });
+}
+
+pub fn del_nov_highlight(book_id: &str, id: &str) {
+    with_config(|cfg| {
+        if let Some(nov) = cfg.record.iter_mut().find(|r| r.book_id == book_id) {
+            if let Some(pos) = nov.highlights.iter().position(|h| h.id == id) {
+                nov.highlights.remove(pos);
+            }
+        }
+    });
+}
+
+/// 编辑高亮备注（label）
+#[tauri::command(async)]
+pub fn cfg_nov_edit_highlight(book_id: String, id: String, label: String) -> bool {
+    with_config(|cfg| {
+        if let Some(nov) = cfg.record.iter_mut().find(|r| r.book_id == book_id) {
+            if let Some(h) = nov.highlights.iter_mut().find(|x| x.id == id) {
+                h.label = label;
+                return true;
+            }
+        }
+        false
+    })
+}
+
+#[tauri::command(async)]
+pub fn cfg_nov_del_highlight(book_id: String, id: String) {
+    del_nov_highlight(&book_id, &id);
 }
 
 /// P2-4：覆盖某本书的标签集合（多对多：同一标签可挂多本书）。空标签与重复项被过滤。

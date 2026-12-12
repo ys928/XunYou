@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { computed, reactive, Ref, ref, nextTick } from 'vue';
-import { Bookmark, BookFormat, CataItem, EncodingPreview, encoding_display_name, Novel } from '../api/novel';
+import { Bookmark, BookFormat, CataItem, EncodingPreview, encoding_display_name, Highlight, Novel } from '../api/novel';
+import { highlightJumpTarget } from '../reader/highlights';
 import { invoke } from '@tauri-apps/api/core';
 import { useShowStore } from './show';
 import { useStyleStore } from './style';
@@ -94,6 +95,9 @@ export const useNovelStore = defineStore('novel', () => {
 	// 书签
 	const bookmark = ref([]) as Ref<Array<Bookmark>>;
 
+	// 正文高亮标注
+	const highlight = ref([]) as Ref<Array<Highlight>>;
+
 	// 跳转函数
 	let jump_novel_fun: (chap: number, line: number) => void | Promise<void> = () => {};
 
@@ -159,6 +163,7 @@ export const useNovelStore = defineStore('novel', () => {
 		format.value = meta.format;
 		cata.value = meta.cata;
 		bookmark.value = meta.bookmarks;
+		highlight.value = meta.highlights ?? [];
 		chapter_line_counts.value = meta.chapter_line_counts ?? [];
 		isopen.value = true;
 		// P2-2：应用本书独立排版（与全局默认 merge；无覆盖则保持全局编辑模式）
@@ -232,6 +237,7 @@ export const useNovelStore = defineStore('novel', () => {
 			const meta = await Novel.epub_get_meta();
 			cata.value = meta.toc.map((t) => ({ title: t.title, idx: t.spine_idx }));
 			bookmark.value = meta.bookmarks;
+			highlight.value = meta.highlights ?? [];
 			spine_count.value = meta.spine_count;
 
 			const restore = meta.progress_cfi || '';
@@ -351,6 +357,21 @@ export const useNovelStore = defineStore('novel', () => {
 			id: bookmark.value[index].id,
 		});
 		bookmark.value.splice(index, 1);
+	}
+
+	async function add_highlight(mark: Highlight) {
+		const m = { ...mark };
+		highlight.value.push(m);
+		await Novel.add_highlight(m);
+	}
+
+	async function del_highlight(index: number) {
+		await Novel.del_highlight(highlight.value[index].id);
+		highlight.value.splice(index, 1);
+	}
+
+	function highlights_in_chapter(chapter: number): Highlight[] {
+		return highlight.value.filter((h) => h.chapter === chapter);
 	}
 
 	async function next_chapter() {
@@ -501,6 +522,31 @@ export const useNovelStore = defineStore('novel', () => {
 		call_jump_fun(bookmark.value[index].chapter, bookmark.value[index].line);
 	}
 
+	async function jump_to_highlight(index: number) {
+		const h = highlight.value[index];
+		const target = highlightJumpTarget(h);
+		if (format.value === 'epub') {
+			epub_cfi.value = target.cfi || '';
+			await load_epub_chapter(target.chapter);
+			set_epub_restore(target.cfi || null);
+			return;
+		}
+		const lines = show_chapter.value.lines;
+		const start = h.start_char ?? 0;
+		let line = 0;
+		let acc = 0;
+		for (let i = 0; i < lines.length; i++) {
+			const next = acc + lines[i].length;
+			if (start < next) {
+				line = i;
+				break;
+			}
+			acc = next;
+			line = i;
+		}
+		await call_jump_fun(target.chapter, line);
+	}
+
 	return {
 		name,
 		path,
@@ -520,6 +566,7 @@ export const useNovelStore = defineStore('novel', () => {
 		cur_line_idx,
 		show_chapter,
 		bookmark,
+		highlight,
 		isopen,
 		cata,
 		chapter_line_counts,
@@ -536,8 +583,12 @@ export const useNovelStore = defineStore('novel', () => {
 		open,
 		close,
 		jump_to_bookmark,
+		jump_to_highlight,
 		add_bookmark,
 		del_bookmark,
+		add_highlight,
+		del_highlight,
+		highlights_in_chapter,
 		next_chapter,
 		prev_chapter,
 		set_show_chapter,

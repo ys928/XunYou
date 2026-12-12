@@ -10,12 +10,22 @@ import { useHotkeys } from '../../composables/useHotkeys';
 import { ElMessage, ElInput, ElDialog, ElButton } from 'element-plus';
 import {
 	ReaderPage,
+	type PageBlock,
+	blockCharRange,
 	calcBookPager,
 	emptyPage,
 	findPageByLine,
 	paginateChapter,
 	paginateChapterWithAnchor,
 } from '../../reader/paginate';
+import {
+	chapterHighlights,
+	epubChapterHtmlWithHighlights,
+	highlightSegmentHtml,
+	lineCharStarts,
+	segmentHighlightRanges,
+} from '../../reader/highlights';
+import { useHighlightCapture } from '../../composables/useHighlightCapture';
 import { findEpubPageByCfi, paginateEpubChapter } from '../../reader/epubPaginate';
 import {
 	type PageTopAnchor,
@@ -24,6 +34,27 @@ import {
 	findEpubPageByTopCfi,
 	topAnchorFromPage,
 } from '../../reader/pageAnchor';
+
+const chapter_hl = computed(() => chapterHighlights(novel_store.highlight, novel_store.cur_ch_idx));
+const line_starts = computed(() => lineCharStarts(novel_store.show_chapter.lines));
+
+function render_line_block(block: PageBlock): string {
+	if (block.kind !== 'line') return block.text;
+	const lines = novel_store.show_chapter.lines;
+	const r = blockCharRange(block, lines, line_starts.value);
+	if (!r) return block.text;
+	const local = segmentHighlightRanges(r.start, r.end, chapter_hl.value);
+	return highlightSegmentHtml(block.text, local);
+}
+
+const {
+	show_dialog: highlight_dialog,
+	draft_label: highlight_label,
+	draft_preview: highlight_preview,
+	begin_highlight,
+	confirm_highlight,
+	cancel_highlight,
+} = useHighlightCapture(() => ref_body.value);
 
 const FLIP_MS = 720;
 const RESIZE_WAIT_MS = 200;
@@ -270,6 +301,15 @@ watch(
 );
 
 watch(
+	() => [novel_store.highlight, novel_store.cur_ch_idx],
+	() => {
+		if (!novel_store.isopen) return;
+		void scheduleRebuild();
+	},
+	{ deep: true },
+);
+
+watch(
 	() => novel_store.isopen,
 	(open) => {
 		if (!open) {
@@ -365,9 +405,14 @@ async function buildPages(align?: BuildAlign): Promise<BuildPagesResult> {
 	if (novel_store.format === 'epub') {
 		// EPUB：章内 HTML 按可视高度切片，每页一个 html 块
 		box.classList.add('epub-body');
+		const epub_html = epubChapterHtmlWithHighlights(
+			novel_store.show_html,
+			novel_store.highlight,
+			novel_store.cur_ch_idx,
+		);
 		const res = paginateEpubChapter(
 			box,
-			novel_store.show_html,
+			epub_html,
 			pageHeight,
 			contentWidth,
 			novel_store.cur_ch_idx,
@@ -843,9 +888,13 @@ async function onPositiveClick() {
 							<template v-for="(block, i) in underView.page.blocks" :key="'u' + i">
 								<div v-if="block.kind === 'title'" class="title">{{ block.text }}</div>
 								<div v-else-if="block.kind === 'html'" v-html="block.text" />
-								<div v-else class="line" :class="{ continued: block.continued }" :data-line="block.lineIndex">
-									{{ block.text }}
-								</div>
+								<div
+									v-else
+									class="line"
+									:class="{ continued: block.continued }"
+									:data-line="block.lineIndex"
+									v-html="render_line_block(block)"
+								/>
 							</template>
 						</div>
 						<div class="running-foot">
@@ -877,9 +926,13 @@ async function onPositiveClick() {
 								<template v-for="(block, i) in frontView.page.blocks" :key="'f' + i">
 									<div v-if="block.kind === 'title'" class="title">{{ block.text }}</div>
 									<div v-else-if="block.kind === 'html'" v-html="block.text" />
-									<div v-else class="line" :class="{ continued: block.continued }" :data-line="block.lineIndex">
-										{{ block.text }}
-									</div>
+									<div
+										v-else
+										class="line"
+										:class="{ continued: block.continued }"
+										:data-line="block.lineIndex"
+										v-html="render_line_block(block)"
+									/>
 								</template>
 							</div>
 							<div class="running-foot">
@@ -904,7 +957,21 @@ async function onPositiveClick() {
 		<div class="pager-measure" ref="ref_measure" :style="style_store.style" aria-hidden="true" />
 		<div class="ctx-menu" ref="dev_menu" v-show="is_show_menu">
 			<div class="item" @click="fun_add_bookmark">添加书签</div>
+			<div class="item" @click="begin_highlight">添加高亮</div>
 		</div>
+		<el-dialog v-model="highlight_dialog" width="420" class="bookmark-dialog">
+			<template #header>
+				<div>高亮标注</div>
+			</template>
+			<p class="hl-preview">{{ highlight_preview }}</p>
+			<el-input placeholder="备注（可选）" v-model="highlight_label" />
+			<template #footer>
+				<div class="dialog-footer">
+					<el-button @click="cancel_highlight">取消</el-button>
+					<el-button type="primary" @click="confirm_highlight">确定</el-button>
+				</div>
+			</template>
+		</el-dialog>
 		<el-dialog v-model="show_edit_remark" width="420" class="bookmark-dialog">
 			<template #header>
 				<div>书签备注</div>
@@ -1137,7 +1204,22 @@ async function onPositiveClick() {
 			background: var(--selected-color);
 			line-height: normal;
 		}
+
+		:deep(.xy-highlight) {
+			background: color-mix(in srgb, var(--accent) 35%, transparent);
+			border-radius: 2px;
+			padding: 0 1px;
+		}
 	}
+}
+
+.hl-preview {
+	margin: 0 0 10px;
+	font-size: 13px;
+	line-height: 1.5;
+	color: var(--text-color1);
+	max-height: 96px;
+	overflow: hidden;
 }
 
 // EPUB 章内切片排版（分页模式下与 EpubView 滚动排版保持一致）
@@ -1204,6 +1286,12 @@ async function onPositiveClick() {
 
 	::selection {
 		background: var(--selected-color);
+	}
+
+	:deep(.xy-highlight) {
+		background: color-mix(in srgb, var(--accent) 35%, transparent);
+		border-radius: 2px;
+		padding: 0 1px;
 	}
 }
 

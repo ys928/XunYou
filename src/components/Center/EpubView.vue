@@ -7,6 +7,8 @@ import { useAutoReadStore } from '../../store/autoread';
 import { useLayoutStore } from '../../store/layout';
 import { build_cfi, resolve_cfi } from '../../reader/cfi';
 import { Bookmark } from '../../api/novel';
+import { epubChapterHtmlWithHighlights } from '../../reader/highlights';
+import { useHighlightCapture } from '../../composables/useHighlightCapture';
 import { useHotkeys } from '../../composables/useHotkeys';
 import { ElMessage, ElInput, ElDialog, ElButton } from 'element-plus';
 
@@ -33,6 +35,19 @@ const chapter_title = computed(() => {
 	const item = novel_store.cata.find((c) => c.idx === novel_store.cur_ch_idx);
 	return item?.title || novel_store.name;
 });
+
+const display_html = computed(() =>
+	epubChapterHtmlWithHighlights(novel_store.show_html, novel_store.highlight, novel_store.cur_ch_idx),
+);
+
+const {
+	show_dialog: highlight_dialog,
+	draft_label: highlight_label,
+	draft_preview: highlight_preview,
+	begin_highlight,
+	confirm_highlight,
+	cancel_highlight,
+} = useHighlightCapture(() => content.value);
 
 // ---- 书签（右键添加） ----
 const dev_menu = ref() as Ref<HTMLElement>;
@@ -365,7 +380,7 @@ function on_negative_click() {
 						class="epub-content"
 						ref="content"
 						:style="style_store.style"
-						v-html="novel_store.show_html"
+						v-html="display_html"
 						@click="on_content_click"
 						@contextmenu="on_context_menu"
 					/>
@@ -374,7 +389,21 @@ function on_negative_click() {
 		</div>
 		<div class="ctx-menu" ref="dev_menu" v-show="is_show_menu">
 			<div class="item" @click="fun_add_bookmark">添加书签</div>
+			<div class="item" @click="begin_highlight">添加高亮</div>
 		</div>
+		<el-dialog v-model="highlight_dialog" width="420" class="bookmark-dialog">
+			<template #header>
+				<div>高亮标注</div>
+			</template>
+			<p class="hl-preview">{{ highlight_preview }}</p>
+			<el-input placeholder="备注（可选）" v-model="highlight_label" />
+			<template #footer>
+				<div class="dialog-footer">
+					<el-button @click="cancel_highlight">取消</el-button>
+					<el-button type="primary" @click="confirm_highlight">确定</el-button>
+				</div>
+			</template>
+		</el-dialog>
 		<el-dialog v-model="show_edit_remark" width="420" class="bookmark-dialog">
 			<template #header>
 				<div>书签备注</div>
@@ -494,5 +523,20 @@ function on_negative_click() {
 	::selection {
 		background: var(--selected-color);
 	}
+
+	:deep(.xy-highlight) {
+		background: color-mix(in srgb, var(--accent) 35%, transparent);
+		border-radius: 2px;
+		padding: 0 1px;
+	}
+}
+
+.hl-preview {
+	margin: 0 0 10px;
+	font-size: 13px;
+	line-height: 1.5;
+	color: var(--text-color1);
+	max-height: 96px;
+	overflow: hidden;
 }
 </style>

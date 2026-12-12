@@ -8,8 +8,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::book::OpenedBook;
 use crate::config::novel::{
-    add_nov_bookmark, add_nov_record, del_nov_bookmark, get_nov_bookmarks, get_nov_encoding,
-    get_nov_progress, set_nov_progress, BookFormat, Bookmark, Chapter, Progress,
+    add_nov_bookmark, add_nov_highlight, add_nov_record, del_nov_bookmark, del_nov_highlight,
+    get_nov_bookmarks, get_nov_encoding, get_nov_highlights, get_nov_progress, set_nov_progress,
+    BookFormat, Bookmark, Chapter, Highlight, Progress,
 };
 use crate::txt_encoding::{self, EncodingPreview};
 
@@ -183,6 +184,7 @@ pub struct NovelMeta {
     pub num_chapters: usize,
     pub cata: Vec<CataItem>,
     pub bookmarks: Vec<Bookmark>,
+    pub highlights: Vec<Highlight>,
     pub chapter_line_counts: Vec<usize>,
 }
 
@@ -205,6 +207,7 @@ pub fn novel_get_meta() -> Result<NovelMeta, String> {
                 })
                 .collect(),
             bookmarks: get_nov_bookmarks(&nov.book_id),
+            highlights: get_nov_highlights(&nov.book_id),
             chapter_line_counts: nov.chapters.iter().map(|c| c.lines.len()).collect(),
         })
     })
@@ -256,6 +259,22 @@ pub fn novel_del_bookmark(id: String) -> Result<(), String> {
     let novel = OPENED_BOOK.lock().unwrap();
     let nov = novel.as_ref().ok_or("还没有打开该小说")?;
     del_nov_bookmark(nov.book_id(), &id);
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn novel_add_highlight(mark: Highlight) -> Result<(), String> {
+    let novel = OPENED_BOOK.lock().unwrap();
+    let nov = novel.as_ref().ok_or("还没有打开该小说")?;
+    add_nov_highlight(nov.book_id(), mark);
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn novel_del_highlight(id: String) -> Result<(), String> {
+    let novel = OPENED_BOOK.lock().unwrap();
+    let nov = novel.as_ref().ok_or("还没有打开该小说")?;
+    del_nov_highlight(nov.book_id(), &id);
     Ok(())
 }
 

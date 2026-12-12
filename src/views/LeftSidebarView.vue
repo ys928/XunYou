@@ -4,7 +4,7 @@ import HistoryPanel from '../components/LeftSidebar/HistoryPanel.vue';
 import DiscoverPanel from '../components/LeftSidebar/DiscoverPanel.vue';
 import AppSettingsPanel from '../components/LeftSidebar/AppSettingsPanel.vue';
 import Catalogue from '../components/LeftSidebar/Catalogue.vue';
-import Bookmark from '../components/LeftSidebar/Bookmark.vue';
+import BookmarkSidebar from '../components/LeftSidebar/BookmarkSidebar.vue';
 import FindPanel from '../components/LeftSidebar/FindPanel.vue';
 import { useCursorStore } from '../store/cursor';
 import { useLayoutStore, NavTab } from '../store/layout';
@@ -177,7 +177,7 @@ watch(
 			<HistoryPanel v-if="layout_store.navTab === 'library'" variant="shelf" />
 			<DiscoverPanel v-else-if="layout_store.navTab === 'discover'" />
 			<HistoryPanel v-else-if="layout_store.navTab === 'history'" variant="history" />
-			<Bookmark v-else-if="layout_store.navTab === 'bookmark'" />
+			<BookmarkSidebar v-else-if="layout_store.navTab === 'bookmark'" />
 			<AppSettingsPanel v-else-if="layout_store.navTab === 'settings'" />
 			<Catalogue v-else-if="layout_store.navTab === 'toc'" />
 			<FindPanel v-else-if="layout_store.navTab === 'find'" />

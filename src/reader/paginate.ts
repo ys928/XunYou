@@ -37,7 +37,7 @@ export function lineCharOffset(lines: string[], line: number): number {
 	return o;
 }
 
-function blockCharRange(
+export function blockCharRange(
 	block: PageBlock,
 	lines: string[],
 	lineStarts: number[],

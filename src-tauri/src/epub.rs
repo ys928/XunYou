@@ -20,8 +20,8 @@ use tauri::http::{Request, Response, StatusCode};
 
 use crate::book::{EpubSession, EpubTocItem, OpenedBook};
 use crate::config::novel::{
-    add_nov_record, get_nov_bookmarks, get_nov_epub_progress, set_nov_author,
-    set_nov_epub_progress, set_nov_name, BookFormat, Bookmark,
+    add_nov_record, get_nov_bookmarks, get_nov_epub_progress, get_nov_highlights, set_nov_author,
+    set_nov_epub_progress, set_nov_name, BookFormat, Bookmark, Highlight,
 };
 
 /// 当前打开的 EPUB 文件句柄（会话抽象之外的重资源，按 `book_id` 校验归属）
@@ -68,6 +68,7 @@ pub struct EpubMeta {
     pub spine_count: usize,
     pub toc: Vec<EpubTocItem>,
     pub bookmarks: Vec<Bookmark>,
+    pub highlights: Vec<Highlight>,
     /// 上次阅读位置（CFI）；首次打开为空
     pub progress_cfi: Option<String>,
 }
@@ -365,6 +366,7 @@ pub fn novel_epub_get_meta() -> Result<EpubMeta, String> {
         spine_count,
         toc,
         bookmarks: get_nov_bookmarks(&book_id),
+        highlights: get_nov_highlights(&book_id),
         progress_cfi: get_nov_epub_progress(&book_id),
     })
 }

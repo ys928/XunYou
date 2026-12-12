@@ -25,6 +25,18 @@ export type Bookmark = {
 	cfi?: string | null; //EPUB 书签的 CFI 定位
 };
 
+export type Highlight = {
+	id: string;
+	label: string;
+	chapter: number;
+	datetime: string;
+	content: string;
+	start_char?: number | null;
+	end_char?: number | null;
+	cfi_start?: string | null;
+	cfi_end?: string | null;
+};
+
 export type CataItem = {
 	title: string;
 	idx: number;
@@ -78,6 +90,7 @@ export type LibraryRecord = {
 	tags?: string[];
 	/** P2-6：跨书书签列表需要完整书签数据（cfg_nov_get_records 返回全量 NovelInfo） */
 	bookmarks?: Bookmark[];
+	highlights?: Highlight[];
 };
 
 export type NovelMeta = {
@@ -87,6 +100,7 @@ export type NovelMeta = {
 	num_chapters: number;
 	cata: CataItem[];
 	bookmarks: Bookmark[];
+	highlights: Highlight[];
 	chapter_line_counts: number[];
 };
 
@@ -132,6 +146,7 @@ export type EpubMeta = {
 	spine_count: number;
 	toc: EpubTocItem[];
 	bookmarks: Bookmark[];
+	highlights: Highlight[];
 	progress_cfi: string | null;
 };
 
@@ -163,6 +178,18 @@ export class Novel {
 
 	static async add_bookmark(mark: Bookmark) {
 		return await invoke<boolean>('novel_add_bookmark', { mark: mark });
+	}
+
+	static async add_highlight(mark: Highlight) {
+		return await invoke<void>('novel_add_highlight', { mark });
+	}
+
+	static async del_highlight(id: string) {
+		return await invoke<void>('novel_del_highlight', { id });
+	}
+
+	static async edit_highlight(bookId: string, id: string, label: string): Promise<boolean> {
+		return await invoke<boolean>('cfg_nov_edit_highlight', { bookId, id, label });
 	}
 
 	static async save_record(record: Record) {
