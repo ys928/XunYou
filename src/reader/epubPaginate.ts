@@ -13,12 +13,14 @@
 
 import type { ReaderPage } from './paginate';
 import { preferBreak, takeFittingText } from './paginate';
-import { cfi_inner_compare } from './cfi';
+import { cfi_inner_compare, resolve_cfi } from './cfi';
 
 export type EpubPaginateResult = {
 	pages: ReaderPage[];
 	/** 每页起始位置的 CFI（与 pages 一一对应；无法定位时为 null） */
 	startCfis: Array<string | null>;
+	/** 锚点所在页索引（该页页顶 CFI = 锚点） */
+	anchorPageIndex: number;
 };
 
 type Unit = {
@@ -32,28 +34,12 @@ type Unit = {
 	text: string;
 };
 
-export function paginateEpubChapter(
+function paginateUnitQueue(
 	measurer: HTMLElement,
-	html: string,
+	queue: Unit[],
 	pageHeight: number,
-	contentWidth: number,
-	spineIdx: number,
 	title: string,
-): EpubPaginateResult {
-	if (pageHeight <= 8 || contentWidth <= 0) {
-		// 视口不可用时退化为整章单页，避免空屏
-		return {
-			pages: [wholeChapterPage(html, title)],
-			startCfis: [null],
-		};
-	}
-
-	// ---- 阶段一：在原始 DOM 上收集切分单元与其 CFI 定位信息 ----
-	measurer.innerHTML = html;
-	const units = collectUnits(measurer, spineIdx);
-
-	// ---- 阶段二：清空后按页高装箱 ----
-	measurer.innerHTML = '';
+): { pages: ReaderPage[]; startCfis: Array<string | null> } {
 	const pages: ReaderPage[] = [];
 	const startCfis: Array<string | null> = [];
 	let acc: string[] = [];
@@ -65,6 +51,8 @@ export function paginateEpubChapter(
 			blocks: [{ kind: 'html', text: acc.join(''), lineIndex: -1, continued: false }],
 			startLine: 0,
 			endLine: 0,
+			startChar: 0,
+			endChar: 0,
 			title,
 		});
 		startCfis.push(curStartCfi);
@@ -72,9 +60,9 @@ export function paginateEpubChapter(
 		measurer.innerHTML = '';
 	};
 
-	const queue = units.slice();
-	while (queue.length) {
-		const unit = queue.shift() as Unit;
+	const work = queue.slice();
+	while (work.length) {
+		const unit = work.shift() as Unit;
 		const el = unitElement(unit) as HTMLElement | null;
 		if (!el) continue;
 		measurer.appendChild(el);
@@ -85,15 +73,13 @@ export function paginateEpubChapter(
 			continue;
 		}
 
-		// 当前页已有内容：这一块整块挪到下一页
 		if (acc.length) {
 			measurer.removeChild(el);
 			flush();
-			queue.unshift(unit);
+			work.unshift(unit);
 			continue;
 		}
 
-		// 空页都放不下：不可拆分的块整块成页（允许溢出），可拆分的按字符二分
 		if (!unit.splittable) {
 			curStartCfi = unit.startCfi(0);
 			acc.push(unit.html);
@@ -116,8 +102,7 @@ export function paginateEpubChapter(
 		curStartCfi = unit.startCfi(0);
 		acc.push(el.outerHTML);
 		flush();
-		// 尾段作为新单元继续装箱，起始位置 = 原文本节点 cut 偏移处
-		queue.unshift({
+		work.unshift({
 			html: elementHtml(unit.html, unit.text.slice(cut)),
 			startCfi: (offset) => unit.startCfi(cut + offset),
 			splittable: true,
@@ -125,12 +110,141 @@ export function paginateEpubChapter(
 		});
 	}
 	flush();
+	return { pages, startCfis };
+}
+
+function unitEndCfi(unit: Unit): string | null {
+	if (!unit.splittable || !unit.text.length) return unit.startCfi(0);
+	return unit.startCfi(unit.text.length);
+}
+
+/** 在单元链上按 CFI 拆成「锚点之前」与「从锚点开始」 */
+function splitUnitsAtCfi(units: Unit[], root: HTMLElement, anchorCfi: string): { before: Unit[]; from: Unit[] } {
+	const before: Unit[] = [];
+	const from: Unit[] = [];
+	let split = false;
+
+	for (const unit of units) {
+		if (split) {
+			from.push(unit);
+			continue;
+		}
+
+		const start = unit.startCfi(0);
+		if (!start) {
+			before.push(unit);
+			continue;
+		}
+
+		const cmpStart = cfi_inner_compare(start, anchorCfi);
+		if (cmpStart > 0) {
+			from.push(unit);
+			split = true;
+			continue;
+		}
+
+		const end = unitEndCfi(unit);
+		if (end && cfi_inner_compare(end, anchorCfi) <= 0) {
+			before.push(unit);
+			continue;
+		}
+
+		if (!unit.splittable || !unit.text.length) {
+			from.push(unit);
+			split = true;
+			continue;
+		}
+
+		const pt = resolve_cfi(root, anchorCfi);
+		let cut = 0;
+		if (pt) {
+			cut = cfiOffsetInUnit(unit, anchorCfi);
+		}
+
+		const head = unit.text.slice(0, cut);
+		const tail = unit.text.slice(cut);
+		if (head.trim().length > 0) {
+			before.push({
+				html: elementHtml(unit.html, head),
+				startCfi: (offset) => unit.startCfi(offset),
+				splittable: true,
+				text: head,
+			});
+		}
+		if (tail.length > 0) {
+			from.push({
+				html: elementHtml(unit.html, tail),
+				startCfi: (offset) => unit.startCfi(cut + offset),
+				splittable: true,
+				text: tail,
+			});
+		}
+		split = true;
+	}
+
+	return { before, from };
+}
+
+function cfiOffsetInUnit(unit: Unit, targetCfi: string): number {
+	let lo = 0;
+	let hi = unit.text.length;
+	while (lo < hi) {
+		const mid = (lo + hi + 1) >> 1;
+		const c = unit.startCfi(mid);
+		if (c && cfi_inner_compare(c, targetCfi) <= 0) lo = mid;
+		else hi = mid - 1;
+	}
+	return lo;
+}
+
+export function paginateEpubChapter(
+	measurer: HTMLElement,
+	html: string,
+	pageHeight: number,
+	contentWidth: number,
+	spineIdx: number,
+	title: string,
+	alignTopCfi?: string | null,
+): EpubPaginateResult {
+	if (pageHeight <= 8 || contentWidth <= 0) {
+		return {
+			pages: [wholeChapterPage(html, title)],
+			startCfis: [null],
+			anchorPageIndex: 0,
+		};
+	}
+
+	measurer.innerHTML = html;
+	const units = collectUnits(measurer, spineIdx);
+
+	if (!alignTopCfi) {
+		measurer.innerHTML = '';
+		const packed = paginateUnitQueue(measurer, units, pageHeight, title);
+		if (!packed.pages.length) {
+			packed.pages.push(wholeChapterPage(html, title));
+			packed.startCfis.push(null);
+		}
+		return { ...packed, anchorPageIndex: 0 };
+	}
+
+	const { before, from } = splitUnitsAtCfi(units, measurer, alignTopCfi);
+	measurer.innerHTML = '';
+	const pagesBefore = before.length ? paginateUnitQueue(measurer, before, pageHeight, title) : { pages: [], startCfis: [] };
+	const pagesAfter = from.length
+		? paginateUnitQueue(measurer, from, pageHeight, title)
+		: { pages: [wholeChapterPage('', title)], startCfis: [alignTopCfi] };
+
+	const pages = [...pagesBefore.pages, ...pagesAfter.pages];
+	const startCfis = [...pagesBefore.startCfis, ...pagesAfter.startCfis];
+	const anchorPageIndex = Math.min(pagesBefore.pages.length, Math.max(0, pages.length - 1));
 
 	if (!pages.length) {
 		pages.push(wholeChapterPage(html, title));
 		startCfis.push(null);
+		return { pages, startCfis, anchorPageIndex: 0 };
 	}
-	return { pages, startCfis };
+
+	return { pages, startCfis, anchorPageIndex };
 }
 
 /** 找到目标 CFI 所在页：最后一个起始位置不晚于目标的页 */
@@ -153,6 +267,8 @@ function wholeChapterPage(html: string, title: string): ReaderPage {
 		blocks: [{ kind: 'html', text: html, lineIndex: -1, continued: false }],
 		startLine: 0,
 		endLine: 0,
+		startChar: 0,
+		endChar: 0,
 		title,
 	};
 }

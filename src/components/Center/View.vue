@@ -8,11 +8,27 @@ import { useAutoReadStore } from '../../store/autoread';
 import { Bookmark } from '../../api/novel';
 import { useHotkeys } from '../../composables/useHotkeys';
 import { ElMessage, ElInput, ElDialog, ElButton } from 'element-plus';
-import { ReaderPage, calcBookPager, emptyPage, findPageByLine, paginateChapter } from '../../reader/paginate';
+import {
+	ReaderPage,
+	calcBookPager,
+	emptyPage,
+	findPageByLine,
+	paginateChapter,
+	paginateChapterWithAnchor,
+} from '../../reader/paginate';
 import { findEpubPageByCfi, paginateEpubChapter } from '../../reader/epubPaginate';
+import {
+	type PageTopAnchor,
+	anchorFromLineJump,
+	capturePageTopAnchorFromDom,
+	findEpubPageByTopCfi,
+	topAnchorFromPage,
+} from '../../reader/pageAnchor';
 
 const FLIP_MS = 720;
 const RESIZE_WAIT_MS = 200;
+/** 顶栏 / 底栏显隐后等待布局稳定再重分页 */
+const CHROME_SETTLE_MS = 320;
 
 const novel_store = useNovelStore();
 const style_store = useStyleStore();
@@ -82,8 +98,13 @@ const noAnim = ref(false);
 let turning = false;
 let queuedTurn: 'next' | 'prev' | null = null;
 let needsRebuild = false;
-let keepLineOnRebuild: number | null = null;
+/** 重分页时冻结的页顶首行锚点（在 ResizeObserver / 专注切换触发瞬间快照） */
+let keepTopAnchor: PageTopAnchor | null = null;
+let keepEpubTopCfi: string | null = null;
+let rebuildInFlight = false;
+let rebuildQueued = false;
 let resizeTimer: number | undefined;
+let chromeSettleTimer: number | undefined;
 let resizeObserver: ResizeObserver | null = null;
 let lastBookW = 0;
 let lastBookH = 0;
@@ -125,12 +146,13 @@ onMounted(async () => {
 			const w = ref_book.value.clientWidth;
 			const h = ref_book.value.clientHeight;
 			if (Math.abs(w - lastBookW) < 2 && Math.abs(h - lastBookH) < 2) return;
+			const snapshot = takeRebuildSnapshot();
 			lastBookW = w;
 			lastBookH = h;
 			if (resizeTimer) clearTimeout(resizeTimer);
 			resizeTimer = window.setTimeout(() => {
 				if (!novel_store.isopen || turning || flipping.value) return;
-				scheduleRebuild(keepLineOnRebuild ?? frontView.value.page.startLine);
+				void scheduleRebuild(undefined, snapshot);
 			}, RESIZE_WAIT_MS);
 		});
 		resizeObserver.observe(target);
@@ -141,15 +163,29 @@ onMounted(async () => {
 		if (novel_store.format === 'epub') {
 			await rebuildEpubFresh();
 		} else {
-			await rebuildPages(novel_store.cur_line_idx);
+			await rebuildPages(anchorFromLineJump(novel_store.cur_line_idx));
 		}
 	}
 });
+
+watch(
+	() => layout_store.focusMode,
+	() => {
+		if (!novel_store.isopen) return;
+		const snapshot = takeRebuildSnapshot();
+		if (chromeSettleTimer) clearTimeout(chromeSettleTimer);
+		chromeSettleTimer = window.setTimeout(() => {
+			if (!novel_store.isopen || turning || flipping.value) return;
+			void scheduleRebuild(undefined, snapshot);
+		}, CHROME_SETTLE_MS);
+	},
+);
 
 onUnmounted(() => {
 	document.removeEventListener('click', on_document_click);
 	resizeObserver?.disconnect();
 	if (resizeTimer) clearTimeout(resizeTimer);
+	if (chromeSettleTimer) clearTimeout(chromeSettleTimer);
 	if (wheelResetTimer) clearTimeout(wheelResetTimer);
 	// P2-7：注销自动阅读步进
 	unregister_auto_step();
@@ -210,7 +246,7 @@ watch(
 	() => style_store.style,
 	() => {
 		if (!novel_store.isopen) return;
-		scheduleRebuild(frontView.value.page.startLine ?? novel_store.cur_line_idx);
+		void scheduleRebuild();
 	},
 	{ deep: true },
 );
@@ -220,7 +256,7 @@ watch(
 	() => [style_store.reading_width, style_store.page_margin],
 	() => {
 		if (!novel_store.isopen) return;
-		scheduleRebuild(frontView.value.page.startLine ?? novel_store.cur_line_idx);
+		void scheduleRebuild();
 	},
 );
 
@@ -229,7 +265,7 @@ watch(
 	() => [style_store.paragraph_spacing, style_store.text_indent, style_store.text_align],
 	() => {
 		if (!novel_store.isopen) return;
-		scheduleRebuild(frontView.value.page.startLine ?? novel_store.cur_line_idx);
+		void scheduleRebuild();
 	},
 );
 
@@ -295,9 +331,13 @@ async function waitLayout() {
 	});
 }
 
-async function buildPages(): Promise<ReaderPage[]> {
+type BuildAlign = { txtTop?: PageTopAnchor | null; epubCfi?: string | null };
+
+type BuildPagesResult = { pages: ReaderPage[]; anchorPageIndex: number };
+
+async function buildPages(align?: BuildAlign): Promise<BuildPagesResult> {
 	if (!novel_store.isopen || !ref_body.value || !ref_measure.value) {
-		return pages.value;
+		return { pages: pages.value, anchorPageIndex: pageIndex.value };
 	}
 	await waitLayout();
 	let { pageHeight, contentWidth } = metrics();
@@ -306,7 +346,7 @@ async function buildPages(): Promise<ReaderPage[]> {
 		({ pageHeight, contentWidth } = metrics());
 	}
 	if (pageHeight <= 0 || contentWidth <= 0) {
-		return pages.value;
+		return { pages: pages.value, anchorPageIndex: pageIndex.value };
 	}
 	const box = ref_measure.value;
 	box.style.position = 'fixed';
@@ -332,14 +372,26 @@ async function buildPages(): Promise<ReaderPage[]> {
 			contentWidth,
 			novel_store.cur_ch_idx,
 			chapter_title.value,
+			align?.epubCfi ?? null,
 		);
 		box.classList.remove('epub-body');
 		box.innerHTML = '';
 		pages.value = res.pages;
 		epub_page_cfis.value = res.startCfis;
-		return res.pages;
+		return { pages: res.pages, anchorPageIndex: res.anchorPageIndex };
 	}
 	box.classList.remove('epub-body');
+	if (align?.txtTop) {
+		const res = paginateChapterWithAnchor(
+			ref_measure.value,
+			novel_store.show_chapter.title,
+			novel_store.show_chapter.lines,
+			pageHeight,
+			align.txtTop,
+		);
+		pages.value = res.pages;
+		return res;
+	}
 	const built = paginateChapter(
 		ref_measure.value,
 		novel_store.show_chapter.title,
@@ -347,7 +399,10 @@ async function buildPages(): Promise<ReaderPage[]> {
 		pageHeight,
 	);
 	pages.value = built;
-	return built;
+	return {
+		pages: built,
+		anchorPageIndex: Math.min(pageIndex.value, Math.max(0, built.length - 1)),
+	};
 }
 
 function makeView(index: number, chapterPages: number, chapterIdx: number): PageView {
@@ -401,7 +456,45 @@ function syncPagerStore(view: PageView) {
 		bookPages: book.bookPages,
 	});
 	novel_store.set_line(view.page.startLine);
-	keepLineOnRebuild = view.page.startLine;
+	keepTopAnchor = topAnchorFromPage(view.page, novel_store.show_chapter.lines);
+}
+
+type RebuildSnapshot = { txtTop: PageTopAnchor | null; epubTopCfi: string | null };
+
+function takeRebuildSnapshot(): RebuildSnapshot {
+	if (novel_store.format === 'epub') {
+		return {
+			txtTop: null,
+			epubTopCfi: epub_page_cfis.value[pageIndex.value] ?? novel_store.epub_cfi ?? null,
+		};
+	}
+	const lines = novel_store.show_chapter.lines;
+	return {
+		txtTop: capturePageTopAnchorFromDom(ref_body.value, lines) ?? topAnchorFromPage(frontView.value.page, lines),
+		epubTopCfi: null,
+	};
+}
+
+function applyRebuildSnapshot(snapshot: RebuildSnapshot) {
+	keepTopAnchor = snapshot.txtTop;
+	keepEpubTopCfi = snapshot.epubTopCfi;
+}
+
+function applyPageIndex(idx: number, built: ReaderPage[]) {
+	pageIndex.value = idx;
+	const view = makeView(idx, built.length, novel_store.cur_ch_idx);
+	frontView.value = view;
+	underView.value = view;
+	syncPagerStore(view);
+	if (novel_store.format === 'epub') {
+		keepEpubTopCfi = epub_page_cfis.value[idx] ?? keepEpubTopCfi;
+	} else {
+		keepTopAnchor = topAnchorFromPage(view.page, novel_store.show_chapter.lines);
+	}
+}
+
+function captureRebuildAnchors() {
+	applyRebuildSnapshot(takeRebuildSnapshot());
 }
 
 // EPUB 分页：把当前页换算为 CFI 并持久化；同时写入待恢复位置，
@@ -415,53 +508,74 @@ function recordEpubPosition() {
 	novel_store.set_epub_cfi(cfi);
 }
 
-async function rebuildPages(targetLine?: number) {
-	const built = await buildPages();
+async function rebuildPages(jumpTop?: PageTopAnchor | null) {
+	const lines = novel_store.show_chapter.lines;
+	const txtAnchor =
+		novel_store.format === 'txt'
+			? (jumpTop ??
+				keepTopAnchor ??
+				capturePageTopAnchorFromDom(ref_body.value, lines) ??
+				topAnchorFromPage(frontView.value.page, lines))
+			: null;
+	const epubCfi =
+		novel_store.format === 'epub'
+			? (keepEpubTopCfi ?? epub_page_cfis.value[pageIndex.value] ?? novel_store.epub_cfi ?? null)
+			: null;
+
+	const align: BuildAlign | undefined = txtAnchor ? { txtTop: txtAnchor } : epubCfi ? { epubCfi } : undefined;
+	const { pages: built, anchorPageIndex } = await buildPages(align);
 	if (!built.length) return;
+
 	if (novel_store.format === 'epub') {
-		// 重排（窗口/样式变化）时保持当前页码
-		const idx = Math.min(pageIndex.value, built.length - 1);
-		pageIndex.value = idx;
-		const view = makeView(idx, built.length, novel_store.cur_ch_idx);
-		frontView.value = view;
-		underView.value = view;
-		syncPagerStore(view);
+		const idx = align?.epubCfi
+			? anchorPageIndex
+			: Math.min(findEpubPageByTopCfi(epub_page_cfis.value, epubCfi ?? ''), built.length - 1);
+		applyPageIndex(idx, built);
 		return;
 	}
-	const line = targetLine ?? novel_store.cur_line_idx ?? 0;
-	const idx = findPageByLine(built, line);
-	pageIndex.value = idx;
-	const view = makeView(idx, built.length, novel_store.cur_ch_idx);
-	frontView.value = view;
-	underView.value = view;
-	keepLineOnRebuild = view.page.startLine;
-	syncPagerStore(view);
+
+	const idx = txtAnchor ? anchorPageIndex : Math.min(pageIndex.value, built.length - 1);
+	applyPageIndex(idx, built);
 }
 
 // EPUB：重建分页并按「待恢复 CFI → 当前进度 CFI」定位页码
 async function rebuildEpubFresh() {
-	const built = await buildPages();
-	if (!built.length) return;
 	const restore = novel_store.consume_epub_restore();
 	const target = restore || novel_store.epub_cfi || '';
-	let idx = 0;
-	if (target) {
-		idx = Math.min(findEpubPageByCfi(epub_page_cfis.value, target), built.length - 1);
-	}
-	pageIndex.value = idx;
-	const view = makeView(idx, built.length, novel_store.cur_ch_idx);
-	frontView.value = view;
-	underView.value = view;
-	syncPagerStore(view);
+	const { pages: built, anchorPageIndex } = await buildPages(target ? { epubCfi: target } : undefined);
+	if (!built.length) return;
+	const idx = target
+		? anchorPageIndex
+		: Math.min(findEpubPageByCfi(epub_page_cfis.value, target), built.length - 1);
+	applyPageIndex(idx, built);
 }
 
-function scheduleRebuild(line?: number) {
-	keepLineOnRebuild = line ?? frontView.value.page.startLine ?? novel_store.cur_line_idx;
+async function scheduleRebuild(jumpTop?: PageTopAnchor, snapshot?: RebuildSnapshot) {
+	if (snapshot) {
+		applyRebuildSnapshot(snapshot);
+	} else if (jumpTop) {
+		keepTopAnchor = jumpTop;
+	} else {
+		captureRebuildAnchors();
+	}
 	if (flipping.value || turning) {
 		needsRebuild = true;
 		return;
 	}
-	rebuildPages(keepLineOnRebuild);
+	if (rebuildInFlight) {
+		rebuildQueued = true;
+		return;
+	}
+	rebuildInFlight = true;
+	try {
+		await rebuildPages(jumpTop ?? keepTopAnchor);
+	} finally {
+		rebuildInFlight = false;
+		if (rebuildQueued) {
+			rebuildQueued = false;
+			void scheduleRebuild();
+		}
+	}
 }
 
 async function waitFlip(): Promise<void> {
@@ -513,7 +627,7 @@ async function turnToAdjacentChapter(dir: 'next' | 'prev') {
 			ElMessage.warning(dir === 'next' ? '已经到最后一页了' : '已经是第一页了');
 			return;
 		}
-		const built = await buildPages();
+		const { pages: built } = await buildPages();
 		const idx = dir === 'next' ? 0 : Math.max(0, built.length - 1);
 		pageIndex.value = idx;
 		const dest = makeView(idx, built.length, novel_store.cur_ch_idx);
@@ -537,7 +651,8 @@ async function turnPage(dir: 'next' | 'prev') {
 
 	try {
 		if (!pages.value.length) {
-			await rebuildPages(keepLineOnRebuild ?? novel_store.cur_line_idx);
+			captureRebuildAnchors();
+			await rebuildPages(keepTopAnchor);
 			if (!pages.value.length) return;
 		}
 
@@ -552,7 +667,7 @@ async function turnPage(dir: 'next' | 'prev') {
 				const current = pages.value[pageIndex.value];
 				const lastLine = novel_store.show_chapter.lines.length - 1;
 				if (current && lastLine >= 0 && current.endLine < lastLine) {
-					const built = await buildPages();
+					const { pages: built } = await buildPages();
 					const idx = findPageByLine(built, current.startLine);
 					if (idx < built.length - 1) {
 						pageIndex.value = idx + 1;
@@ -579,7 +694,8 @@ async function turnPage(dir: 'next' | 'prev') {
 
 		if (needsRebuild) {
 			needsRebuild = false;
-			await rebuildPages(keepLineOnRebuild ?? frontView.value.page.startLine);
+			captureRebuildAnchors();
+			await rebuildPages(keepTopAnchor);
 		}
 	} finally {
 		turning = false;
@@ -612,10 +728,11 @@ async function fun_jump(cur_chapter: number, cur_line: number) {
 		}
 		return;
 	}
-	keepLineOnRebuild = cur_line;
+	const jumpTop = anchorFromLineJump(cur_line);
+	keepTopAnchor = jumpTop;
 	await novel_store.set_show_chapter(cur_chapter);
 	await nextTick();
-	await rebuildPages(cur_line);
+	await rebuildPages(jumpTop);
 }
 
 function on_wheel(e: WheelEvent) {

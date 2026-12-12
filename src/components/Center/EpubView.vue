@@ -4,22 +4,29 @@ import { useNovelStore } from '../../store/novel';
 import { useStyleStore } from '../../store/style';
 import { useShowStore } from '../../store/show';
 import { useAutoReadStore } from '../../store/autoread';
+import { useLayoutStore } from '../../store/layout';
 import { build_cfi, resolve_cfi } from '../../reader/cfi';
 import { Bookmark } from '../../api/novel';
 import { useHotkeys } from '../../composables/useHotkeys';
 import { ElMessage, ElInput, ElDialog, ElButton } from 'element-plus';
 
 const SAVE_DEBOUNCE_MS = 500;
+const RESIZE_WAIT_MS = 200;
+const CHROME_SETTLE_MS = 320;
 const TOP_MARGIN_PX = 8;
 
 const novel_store = useNovelStore();
 const style_store = useStyleStore();
 const show_store = useShowStore();
+const layout_store = useLayoutStore();
 
 const scroller = ref() as Ref<HTMLElement>;
 const content = ref() as Ref<HTMLElement>;
 
 let saveTimer: number | undefined;
+let resizeTimer: number | undefined;
+let resizeObserver: ResizeObserver | null = null;
+let chromeSettleTimer: number | undefined;
 let programmaticScroll = false;
 
 const chapter_title = computed(() => {
@@ -51,10 +58,49 @@ onMounted(() => {
 	novel_store.set_jump_fun(fun_jump);
 	document.addEventListener('click', on_document_click);
 	void nextTick().then(() => restore_pending());
+	const sc = scroller.value;
+	if (sc) {
+		resizeObserver = new ResizeObserver(() => {
+			if (programmaticScroll || !novel_store.isopen) return;
+			const cfi = novel_store.epub_cfi || current_cfi();
+			if (!cfi) return;
+			if (resizeTimer) clearTimeout(resizeTimer);
+			resizeTimer = window.setTimeout(() => {
+				void restore_scroll_cfi(cfi);
+			}, RESIZE_WAIT_MS);
+		});
+		resizeObserver.observe(sc);
+	}
 });
+
+async function restore_scroll_cfi(cfi: string) {
+	if (!scroller.value || !content.value) return;
+	const target = resolve_cfi(content.value, cfi);
+	if (!target) return;
+	programmaticScroll = true;
+	scroll_to_point(target.node, target.offset);
+	await nextTick();
+	programmaticScroll = false;
+}
+
+watch(
+	() => layout_store.focusMode,
+	() => {
+		if (!novel_store.isopen || novel_store.format !== 'epub') return;
+		const cfi = novel_store.epub_cfi || current_cfi();
+		if (!cfi) return;
+		if (chromeSettleTimer) clearTimeout(chromeSettleTimer);
+		chromeSettleTimer = window.setTimeout(() => {
+			void restore_scroll_cfi(cfi);
+		}, CHROME_SETTLE_MS);
+	},
+);
 
 onUnmounted(() => {
 	document.removeEventListener('click', on_document_click);
+	resizeObserver?.disconnect();
+	if (resizeTimer) clearTimeout(resizeTimer);
+	if (chromeSettleTimer) clearTimeout(chromeSettleTimer);
 	if (saveTimer) clearTimeout(saveTimer);
 	// P2-7：注销自动阅读步进
 	unregister_auto_step();

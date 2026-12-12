@@ -9,6 +9,9 @@ export type ReaderPage = {
 	blocks: PageBlock[];
 	startLine: number;
 	endLine: number;
+	/** 本章正文（按行拼接）上的起始字符偏移，用于重排后定位 */
+	startChar: number;
+	endChar: number;
 	title: string;
 };
 
@@ -17,19 +20,60 @@ export function emptyPage(title = ''): ReaderPage {
 		blocks: [],
 		startLine: 0,
 		endLine: 0,
+		startChar: 0,
+		endChar: 0,
 		title,
 	};
 }
 
-function pushPage(pages: ReaderPage[], blocks: PageBlock[], title: string) {
+/** 段落行在章内正文中的起始字符偏移（各行长度直接累加，无分隔符） */
+import { chapterQueuesFromAnchor, type PageTopAnchor } from './pageAnchor';
+
+export function lineCharOffset(lines: string[], line: number): number {
+	let o = 0;
+	for (let i = 0; i < line && i < lines.length; i++) {
+		o += lines[i].length;
+	}
+	return o;
+}
+
+function blockCharRange(
+	block: PageBlock,
+	lines: string[],
+	lineStarts: number[],
+): { start: number; end: number } | null {
+	if (block.kind !== 'line' || block.lineIndex < 0 || block.lineIndex >= lines.length) return null;
+	const base = lineStarts[block.lineIndex];
+	const fullLen = lines[block.lineIndex].length;
+	const start = block.continued ? base + fullLen - block.text.length : base;
+	return { start, end: start + block.text.length };
+}
+
+function pushPage(pages: ReaderPage[], blocks: PageBlock[], title: string, lines: string[], lineStarts: number[]) {
 	if (!blocks.length) return;
 	const lineBlocks = blocks.filter((b) => b.kind === 'line');
 	const startLine = lineBlocks.length ? lineBlocks[0].lineIndex : 0;
 	const endLine = lineBlocks.length ? lineBlocks[lineBlocks.length - 1].lineIndex : startLine;
+	let startChar = Number.POSITIVE_INFINITY;
+	let endChar = 0;
+	let hasChar = false;
+	for (const b of blocks) {
+		const r = blockCharRange(b, lines, lineStarts);
+		if (!r) continue;
+		hasChar = true;
+		startChar = Math.min(startChar, r.start);
+		endChar = Math.max(endChar, r.end);
+	}
+	if (!hasChar) {
+		startChar = lineStarts[startLine] ?? 0;
+		endChar = startChar;
+	}
 	pages.push({
 		blocks: blocks.slice(),
 		startLine,
 		endLine,
+		startChar,
+		endChar,
 		title,
 	});
 }
@@ -75,43 +119,54 @@ export function takeFittingText(container: HTMLElement, el: HTMLElement, text: s
 	return best;
 }
 
+function buildLineStarts(lines: string[]): number[] {
+	const lineStarts: number[] = [];
+	let o = 0;
+	for (const ln of lines) {
+		lineStarts.push(o);
+		o += ln.length;
+	}
+	return lineStarts;
+}
+
+export type PaginateChapterResult = {
+	pages: ReaderPage[];
+	/** 锚点所在页在 pages 中的索引（该页页顶即锚点） */
+	anchorPageIndex: number;
+};
+
 /**
- * 把当前章节按可视高度切成多页。measurer 必须与正文同宽、同样式，且不能放在 3D/overflow 裁剪容器里。
+ * 对给定块队列按页高装箱（调用前 measurer 应为空）。
  */
-export function paginateChapter(
+export function paginateBlockQueue(
 	measurer: HTMLElement,
+	queue: PageBlock[],
+	pageHeight: number,
 	title: string,
 	lines: string[],
-	pageHeight: number,
+	lineStarts: number[],
 ): ReaderPage[] {
 	const pages: ReaderPage[] = [];
 	if (pageHeight <= 8) {
-		const blocks: PageBlock[] = [{ kind: 'title', text: title, lineIndex: -1, continued: false }];
-		lines.forEach((text, lineIndex) => {
-			blocks.push({ kind: 'line', text, lineIndex, continued: false });
-		});
-		pushPage(pages, blocks, title);
-		return pages.length ? pages : [emptyPage(title)];
-	}
-
-	const queue: PageBlock[] = [{ kind: 'title', text: title, lineIndex: -1, continued: false }];
-	for (let i = 0; i < lines.length; i++) {
-		queue.push({ kind: 'line', text: lines[i], lineIndex: i, continued: false });
+		if (!queue.length) return pages;
+		pushPage(pages, queue.slice(), title, lines, lineStarts);
+		return pages;
 	}
 
 	measurer.innerHTML = '';
+	const work = queue.slice();
 	let acc: PageBlock[] = [];
 
 	const flush = () => {
-		pushPage(pages, acc, title);
+		pushPage(pages, acc, title, lines, lineStarts);
 		acc = [];
 		measurer.innerHTML = '';
 	};
 
 	const pageUsed = () => measurer.scrollHeight;
 
-	while (queue.length) {
-		const block = queue.shift() as PageBlock;
+	while (work.length) {
+		const block = work.shift() as PageBlock;
 		const el = makeEl(block);
 		measurer.appendChild(el);
 
@@ -120,23 +175,20 @@ export function paginateChapter(
 			continue;
 		}
 
-		// 当前页已有内容：这一块放到下一页
 		if (acc.length) {
 			measurer.removeChild(el);
 			flush();
-			queue.unshift(block);
+			work.unshift(block);
 			continue;
 		}
 
-		// 空页都放不下：必须拆开这一块
 		if (block.kind === 'title') {
 			acc.push(block);
 			flush();
 			continue;
 		}
 
-		const remain = pageHeight;
-		const n = takeFittingText(measurer, el, block.text, remain);
+		const n = takeFittingText(measurer, el, block.text, pageHeight);
 		let cut = n > 0 ? preferBreak(block.text, n) : 1;
 		if (cut <= 0) cut = Math.max(n, 1);
 		if (cut > block.text.length) cut = block.text.length;
@@ -161,19 +213,91 @@ export function paginateChapter(
 		el.textContent = head.text;
 		acc.push(head);
 		flush();
-		queue.unshift(tail);
+		work.unshift(tail);
 	}
 
 	flush();
+	return pages;
+}
+
+/**
+ * 从锚点强制开页：当前页页顶 = 锚点，翻页仍可使用完整章节目录。
+ */
+export function paginateChapterWithAnchor(
+	measurer: HTMLElement,
+	title: string,
+	lines: string[],
+	pageHeight: number,
+	anchor: PageTopAnchor,
+): PaginateChapterResult {
+	const lineStarts = buildLineStarts(lines);
+	if (pageHeight <= 8) {
+		const pages = paginateChapter(measurer, title, lines, pageHeight);
+		return { pages, anchorPageIndex: 0 };
+	}
+
+	const { before, from } = chapterQueuesFromAnchor(title, lines, anchor);
+	const pagesBefore = before.length ? paginateBlockQueue(measurer, before, pageHeight, title, lines, lineStarts) : [];
+	const pagesAfter = from.length
+		? paginateBlockQueue(measurer, from, pageHeight, title, lines, lineStarts)
+		: [emptyPage(title)];
+
+	const pages = [...pagesBefore, ...pagesAfter];
+	const anchorPageIndex = Math.min(pagesBefore.length, Math.max(0, pages.length - 1));
+	return { pages: pages.length ? pages : [emptyPage(title)], anchorPageIndex };
+}
+
+/**
+ * 把当前章节按可视高度切成多页。measurer 必须与正文同宽、同样式，且不能放在 3D/overflow 裁剪容器里。
+ */
+export function paginateChapter(
+	measurer: HTMLElement,
+	title: string,
+	lines: string[],
+	pageHeight: number,
+): ReaderPage[] {
+	const lineStarts = buildLineStarts(lines);
+	if (pageHeight <= 8) {
+		const pages: ReaderPage[] = [];
+		const blocks: PageBlock[] = [{ kind: 'title', text: title, lineIndex: -1, continued: false }];
+		lines.forEach((text, lineIndex) => {
+			blocks.push({ kind: 'line', text, lineIndex, continued: false });
+		});
+		pushPage(pages, blocks, title, lines, lineStarts);
+		return pages.length ? pages : [emptyPage(title)];
+	}
+
+	const queue: PageBlock[] = [{ kind: 'title', text: title, lineIndex: -1, continued: false }];
+	for (let i = 0; i < lines.length; i++) {
+		queue.push({ kind: 'line', text: lines[i], lineIndex: i, continued: false });
+	}
+
+	const pages = paginateBlockQueue(measurer, queue, pageHeight, title, lines, lineStarts);
 	if (!pages.length) {
 		pages.push({
 			blocks: [{ kind: 'title', text: title, lineIndex: -1, continued: false }],
 			startLine: 0,
 			endLine: 0,
+			startChar: 0,
+			endChar: 0,
 			title,
 		});
 	}
 	return pages;
+}
+
+/** 重排后按章内字符偏移定位页（与 EPUB 的 findEpubPageByCfi 同思路） */
+export function findPageByCharOffset(pages: ReaderPage[], charOffset: number): number {
+	if (!pages.length) return 0;
+	let idx = 0;
+	for (let i = 0; i < pages.length; i++) {
+		if (pages[i].startChar <= charOffset) {
+			idx = i;
+		} else {
+			break;
+		}
+	}
+	return idx;
 }
 
 export function findPageByLine(pages: ReaderPage[], line: number): number {

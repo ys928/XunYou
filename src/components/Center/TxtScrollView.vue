@@ -4,11 +4,14 @@ import { useNovelStore } from '../../store/novel';
 import { useStyleStore } from '../../store/style';
 import { useShowStore } from '../../store/show';
 import { useAutoReadStore } from '../../store/autoread';
+import { useLayoutStore } from '../../store/layout';
 import { useHotkeys } from '../../composables/useHotkeys';
 import { Bookmark } from '../../api/novel';
 import { ElMessage, ElInput, ElDialog, ElButton } from 'element-plus';
 
 const SAVE_DEBOUNCE_MS = 500;
+const RESIZE_WAIT_MS = 200;
+const CHROME_SETTLE_MS = 320;
 const TOP_MARGIN_PX = 8;
 const ARROW_STEP_PX = 64;
 const PAGE_STEP_RATIO = 0.9;
@@ -16,10 +19,14 @@ const PAGE_STEP_RATIO = 0.9;
 const novel_store = useNovelStore();
 const style_store = useStyleStore();
 const show_store = useShowStore();
+const layout_store = useLayoutStore();
 
 const scroller = ref() as Ref<HTMLElement>;
 
 let saveTimer: number | undefined;
+let resizeTimer: number | undefined;
+let resizeObserver: ResizeObserver | null = null;
+let chromeSettleTimer: number | undefined;
 let programmaticScroll = false;
 // 待恢复的行号（打开续读 / 目录、书签跳转时置位）；负值表示恢复到章末
 let pending_line: number | null = null;
@@ -50,10 +57,37 @@ onMounted(() => {
 	novel_store.set_jump_fun(fun_jump);
 	document.addEventListener('click', on_document_click);
 	void nextTick().then(() => restore_pending());
+	const sc = scroller.value;
+	if (sc) {
+		resizeObserver = new ResizeObserver(() => {
+			if (programmaticScroll || !novel_store.isopen) return;
+			const line = top_line_at_viewport();
+			if (resizeTimer) clearTimeout(resizeTimer);
+			resizeTimer = window.setTimeout(() => {
+				void restore_top_line(line);
+			}, RESIZE_WAIT_MS);
+		});
+		resizeObserver.observe(sc);
+	}
 });
+
+watch(
+	() => layout_store.focusMode,
+	() => {
+		if (!novel_store.isopen || novel_store.format !== 'txt') return;
+		const line = top_line_at_viewport();
+		if (chromeSettleTimer) clearTimeout(chromeSettleTimer);
+		chromeSettleTimer = window.setTimeout(() => {
+			void restore_top_line(line);
+		}, CHROME_SETTLE_MS);
+	},
+);
 
 onUnmounted(() => {
 	document.removeEventListener('click', on_document_click);
+	resizeObserver?.disconnect();
+	if (resizeTimer) clearTimeout(resizeTimer);
+	if (chromeSettleTimer) clearTimeout(chromeSettleTimer);
 	if (saveTimer) clearTimeout(saveTimer);
 	// P2-7：注销自动阅读步进
 	unregister_auto_step();
@@ -110,6 +144,33 @@ function line_els(): HTMLElement[] {
 	const sc = scroller.value;
 	if (!sc) return [];
 	return Array.from(sc.querySelectorAll<HTMLElement>('.line'));
+}
+
+/** 当前贴在视口顶部的段落行（与 TOP_MARGIN_PX 对齐） */
+function top_line_at_viewport(): number {
+	const sc = scroller.value;
+	if (!sc) return 0;
+	const anchorY = sc.scrollTop + TOP_MARGIN_PX;
+	const els = line_els();
+	let best = 0;
+	let bestDist = Number.POSITIVE_INFINITY;
+	for (const el of els) {
+		const dist = Math.abs(el.offsetTop - anchorY);
+		if (dist < bestDist) {
+			bestDist = dist;
+			best = Number(el.dataset.line ?? 0);
+		}
+	}
+	return best;
+}
+
+async function restore_top_line(line: number) {
+	programmaticScroll = true;
+	await scroll_to_line(line);
+	await nextTick();
+	await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+	programmaticScroll = false;
+	update_position();
 }
 
 // 当前可视区顶部所在的行号

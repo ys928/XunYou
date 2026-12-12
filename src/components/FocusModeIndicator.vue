@@ -46,7 +46,6 @@ onUnmounted(clear_toast_timer);
 </script>
 
 <template>
-	<!-- 切换专注时短暂提示；专注中保留低干扰角标 -->
 	<Transition name="focus-toast">
 		<div v-if="toast_show" class="focus-toast" role="status" aria-live="polite">
 			<span class="focus-toast-enter" v-if="toast_hint">已进入</span>
@@ -75,23 +74,23 @@ onUnmounted(clear_toast_timer);
 	left: 50%;
 	top: 14%;
 	transform: translateX(-50%);
-	z-index: 120;
+	z-index: 3000;
 	display: inline-flex;
 	flex-wrap: wrap;
 	align-items: baseline;
 	justify-content: center;
 	gap: 0 5px;
 	max-width: min(360px, calc(100vw - 40px));
-	padding: 7px 14px;
+	padding: 9px 16px;
 	border-radius: var(--radius-md);
-	/* 用前景色微量染色，避免与 --page-bg 纸张融成一团；亮纸略深、暗纸略浅 */
-	background: color-mix(in srgb, var(--text-color) 7%, transparent);
-	border: 1px solid color-mix(in srgb, var(--text-color) 9%, transparent);
-	box-shadow: 0 1px 10px -4px color-mix(in srgb, var(--text-color) 10%, transparent);
+	/* 实心底，避免与正文叠在一起难以辨认 */
+	background: var(--base-bgc);
+	border: 1px solid var(--border-subtle);
+	box-shadow: var(--shadow-md);
 	pointer-events: none;
 	font-family: var(--font-ui);
-	font-size: 12px;
-	line-height: 1.35;
+	font-size: 13px;
+	line-height: 1.4;
 	letter-spacing: 0.01em;
 }
 
@@ -143,12 +142,15 @@ onUnmounted(clear_toast_timer);
 
 .focus-toast-enter-active,
 .focus-toast-leave-active {
-	transition: opacity 0.28s var(--ease);
+	transition:
+		opacity 0.28s var(--ease),
+		transform 0.28s var(--ease);
 }
 
 .focus-toast-enter-from,
 .focus-toast-leave-to {
 	opacity: 0;
+	transform: translateX(-50%) translateY(-6px);
 }
 
 .focus-badge-enter-active,
