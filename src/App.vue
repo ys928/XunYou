@@ -4,6 +4,7 @@ import ReaderControls from './components/ReaderControls.vue';
 import EncodingPicker from './components/EncodingPicker.vue';
 import SettingsDrawer from './components/RightSidebar/SettingsDrawer.vue';
 import BookmarkQuickAdd from './components/BookmarkQuickAdd.vue';
+import BookImportFlow from './components/import/BookImportFlow.vue';
 import { onBeforeMount, onMounted, onUnmounted, ref } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
 import { useStyleStore } from './store/style';
@@ -176,6 +177,7 @@ onUnmounted(() => {
     <EncodingPicker />
     <!-- P2-6：Ctrl+B 一键加书签 -->
     <BookmarkQuickAdd ref="bookmark_quick_add" />
+    <BookImportFlow />
   </div>
 </template>
 

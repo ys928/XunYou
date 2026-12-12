@@ -209,7 +209,7 @@ export const DEFAULT_HOTKEY_TABLE: Array<{ keys: string; label: string }> = [
 	{ keys: '← / →', label: '翻页（上一页 / 下一页）' },
 	{ keys: '↑ / ↓', label: '上下滚动' },
 	{ keys: 'Space', label: '下一页' },
-	{ keys: 'Ctrl+O', label: '打开书籍' },
+	{ keys: 'Ctrl+O', label: '打开 / 导入书籍' },
 	{ keys: 'Ctrl+X', label: '关闭当前书籍' },
 	{ keys: 'Ctrl+F', label: '正文搜索' },
 	{ keys: 'Ctrl+B', label: '在当前位置添加书签' },

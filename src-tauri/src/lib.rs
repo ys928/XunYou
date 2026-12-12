@@ -30,6 +30,8 @@ pub fn run() {
             config::novel::cfg_nov_del_bookmark,
             config::novel::cfg_nov_get_records,
             config::novel::cfg_nov_add_records,
+            config::novel::cfg_nov_expand_import_paths,
+            config::novel::cfg_nov_add_book_files,
             config::novel::cfg_nov_check_missing,
             config::novel::cfg_nov_relocate,
             config::novel::cfg_nov_get_cover,

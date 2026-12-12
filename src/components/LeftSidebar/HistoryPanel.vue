@@ -6,6 +6,7 @@ import { useLibraryStore } from '../../store/library';
 import { Novel, LibraryRecord } from '../../api/novel';
 import { ElScrollbar, ElInput, ElSelect, ElOption, ElMessage, ElDialog, ElButton, ElMessageBox } from 'element-plus';
 import * as dialog from '@tauri-apps/plugin-dialog';
+import { import_to_library, import_result_message } from '../../composables/useBookImport';
 
 const novel_store = useNovelStore();
 const library_store = useLibraryStore();
@@ -258,28 +259,17 @@ async function refresh_records() {
     void refresh_all_tags();
 }
 
-// M6：多选导入 TXT / EPUB，一次加入书库（不自动打开）
 async function import_books() {
     if (importing.value) return;
-    const selected = await dialog.open({
-        multiple: true,
-        filters: [{ name: '电子书', extensions: ['txt', 'epub'] }],
-    });
-    if (!selected) return;
-    const paths = Array.isArray(selected) ? selected : [selected];
-    if (paths.length === 0) return;
     importing.value = true;
     try {
-        const before = records_novel.length;
-        const all = await Novel.batch_add(paths);
+        const outcome = await import_to_library('library');
+        if (!outcome) return;
         records_novel.length = 0;
-        records_novel.push(...all);
-        const added = all.length - before;
-        if (added > 0) {
-            ElMessage.success(added === 1 ? '已导入 1 本书籍' : `已导入 ${added} 本书籍`);
-        } else {
-            ElMessage.info('所选书籍均已在书库中');
-        }
+        records_novel.push(...outcome.all);
+        const msg = import_result_message(outcome.added);
+        if (outcome.added > 0) ElMessage.success(msg);
+        else ElMessage.info(msg);
     } catch (e) {
         await dialog.message(String(e), { title: '导入失败', kind: 'error' });
     } finally {
@@ -376,7 +366,7 @@ function open_tag_from_menu() {
                         type="button"
                         class="title-action"
                         :disabled="importing"
-                        title="多选 TXT / EPUB 加入书库"
+                        title="添加文件或文件夹到书库"
                         @click="import_books"
                     >
                         {{ importing ? '导入中…' : '导入' }}
@@ -398,8 +388,8 @@ function open_tag_from_menu() {
         </div>
         <!-- 历史记录：导入仍用主按钮；书架入口已移到标题栏 -->
         <div v-if="variant !== 'shelf'" class="panel-import">
-            <button class="import-btn" :disabled="importing" title="多选 TXT / EPUB 一次加入书库" @click="import_books">
-                {{ importing ? '导入中…' : '导入书籍' }}
+            <button class="import-btn" :disabled="importing" title="添加文件或文件夹" @click="import_books">
+                {{ importing ? '导入中…' : '导入' }}
             </button>
         </div>
         <!-- 书架 · 管理模式：替换整理条，操作贴近列表 -->

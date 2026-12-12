@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
-use std::path::Path;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::{get_config, with_config, with_config_deferred};
@@ -110,6 +111,12 @@ pub fn cfg_nov_add_records(paths: Vec<String>) -> Vec<NovelInfo> {
     add_nov_records(&paths)
 }
 
+/// 将用户选择的文件 / 文件夹路径展开为可导入的书籍文件列表（递归扫描、去重、排序）。
+#[tauri::command(async)]
+pub fn cfg_nov_expand_import_paths(paths: Vec<String>) -> Vec<String> {
+    collect_book_paths(&paths)
+}
+
 /// 将指定路径的书籍加入书库；按 path 去重。返回 `book_id`。
 pub fn add_nov_record(path: &str, encoding: Option<&str>) -> String {
     let name = Path::new(path)
@@ -157,41 +164,103 @@ fn is_book_file(path: &str) -> bool {
     lower.ends_with(".txt") || lower.ends_with(".epub")
 }
 
-/// 批量导入：多选文件一次加入书库（按 path 去重，忽略不支持的扩展名）。
+/// 把对话框或拖拽传入的路径（文件或文件夹）展开为书籍文件绝对路径列表。
+/// 文件：仅保留 TXT / EPUB；文件夹：**仅扫描直接子级**中的书籍文件（不递归子目录）。
+pub fn collect_book_paths(inputs: &[String]) -> Vec<String> {
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for input in inputs {
+        collect_book_paths_one(&PathBuf::from(input), &mut out, &mut seen);
+    }
+    out.sort();
+    out
+}
+
+fn collect_book_paths_one(path: &Path, out: &mut Vec<String>, seen: &mut HashSet<String>) {
+    if path.is_file() {
+        let s = path_to_string(path);
+        if is_book_file(&s) && seen.insert(s.clone()) {
+            out.push(s);
+        }
+        return;
+    }
+    if !path.is_dir() {
+        return;
+    }
+    let read_dir = match std::fs::read_dir(path) {
+        Ok(rd) => rd,
+        Err(e) => {
+            log::warn!("无法读取目录 {}: {}", path.display(), e);
+            return;
+        }
+    };
+    for entry in read_dir.flatten() {
+        let p = entry.path();
+        if !p.is_file() {
+            continue;
+        }
+        let s = path_to_string(&p);
+        if is_book_file(&s) && seen.insert(s.clone()) {
+            out.push(s);
+        }
+    }
+}
+
+fn path_to_string(path: &Path) -> String {
+    path.to_string_lossy().to_string()
+}
+
+fn push_new_book_record(cfg: &mut super::AppConfigInfo, path: &str) {
+    if !is_book_file(path) {
+        return;
+    }
+    if cfg.record.iter().any(|r| r.path == path) {
+        return;
+    }
+    let name = Path::new(path)
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| "未命名".to_string());
+    cfg.record.push(NovelInfo {
+        book_id: uuid::Uuid::new_v4().to_string(),
+        path: path.to_string(),
+        name,
+        format: infer_format(path),
+        path_missing: false,
+        author: None,
+        cover_path: None,
+        last_read_at: None,
+        tags: Vec::new(),
+        bookmarks: Vec::new(),
+        record: Progress::default(),
+        progress_pct: None,
+        position: None,
+        encoding: None,
+        style_override: None,
+    });
+}
+
+/// 批量导入：多选文件或文件夹一次加入书库（按 path 去重，忽略不支持的扩展名）。
 /// 返回导入后的完整书库列表，前端直接用它刷新界面。
 pub fn add_nov_records(paths: &[String]) -> Vec<NovelInfo> {
+    let book_paths = collect_book_paths(paths);
+    add_nov_book_files(&book_paths)
+}
+
+/// 将已解析出的书籍文件路径写入书库（不再做文件夹展开）。
+pub fn add_nov_book_files(paths: &[String]) -> Vec<NovelInfo> {
     with_config(|cfg| {
         for path in paths {
-            if !is_book_file(path) {
-                continue;
-            }
-            if cfg.record.iter().any(|r| r.path == *path) {
-                continue;
-            }
-            let name = Path::new(path)
-                .file_stem()
-                .map(|s| s.to_string_lossy().to_string())
-                .unwrap_or_else(|| "未命名".to_string());
-            cfg.record.push(NovelInfo {
-                book_id: uuid::Uuid::new_v4().to_string(),
-                path: path.clone(),
-                name,
-                format: infer_format(path),
-                path_missing: false,
-                author: None,
-                cover_path: None,
-                last_read_at: None,
-                tags: Vec::new(),
-                bookmarks: Vec::new(),
-                record: Progress::default(),
-                progress_pct: None,
-                position: None,
-                encoding: None,
-                style_override: None,
-            });
+            push_new_book_record(cfg, path);
         }
         cfg.record.clone()
     })
+}
+
+/// 按文件路径列表导入书库（导入确认弹窗选定后的最终列表）
+#[tauri::command(async)]
+pub fn cfg_nov_add_book_files(paths: Vec<String>) -> Vec<NovelInfo> {
+    add_nov_book_files(&paths)
 }
 
 /// 更新书籍显示名（EPUB 打开时用元数据 title 统一 `name` 字段，搜索口径一致）
@@ -535,5 +604,27 @@ mod tests {
         assert_eq!(info.progress_pct, Some(42));
         let back: NovelInfo = serde_json::from_str(&serde_json::to_string(&info).unwrap()).unwrap();
         assert_eq!(back.progress_pct, Some(42));
+    }
+
+    #[test]
+    fn collect_book_paths_shallow_folder_only_direct_children() {
+        let base = std::env::temp_dir().join(format!("xunyou_collect_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&base).unwrap();
+        std::fs::write(base.join("root.txt"), b"x").unwrap();
+        std::fs::write(base.join("skip.pdf"), b"x").unwrap();
+        let sub = base.join("nested");
+        std::fs::create_dir_all(&sub).unwrap();
+        std::fs::write(sub.join("inner.epub"), b"x").unwrap();
+
+        let root = path_to_string(&base);
+        let from_parent = collect_book_paths(&[root.clone()]);
+        assert_eq!(from_parent.len(), 1);
+        assert!(from_parent[0].ends_with("root.txt"));
+
+        let from_sub = collect_book_paths(&[path_to_string(&sub)]);
+        assert_eq!(from_sub.len(), 1);
+        assert!(from_sub[0].ends_with("inner.epub"));
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

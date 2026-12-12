@@ -194,6 +194,16 @@ export class Novel {
 		return await invoke<LibraryRecord[]>('cfg_nov_add_records', { paths });
 	}
 
+	/// 展开导入路径：文件保留；文件夹仅扫描直接子级 TXT / EPUB
+	static async expand_import_paths(paths: string[]): Promise<string[]> {
+		return await invoke<string[]>('cfg_nov_expand_import_paths', { paths });
+	}
+
+	/// 按已确认的书籍文件路径写入书库（不再做文件夹展开）
+	static async add_book_files(paths: string[]): Promise<LibraryRecord[]> {
+		return await invoke<LibraryRecord[]>('cfg_nov_add_book_files', { paths });
+	}
+
 	/// 检查书库记录的文件是否仍然存在，返回带 path_missing 标记的全量列表（M7）
 	static async check_missing(): Promise<LibraryRecord[]> {
 		return await invoke<LibraryRecord[]>('cfg_nov_check_missing', {});

@@ -10,6 +10,7 @@ import { useStyleStore } from '../store/style';
 import { useCursorStore } from '../store/cursor';
 import { useNovelStore } from '../store/novel';
 import { Novel } from '../api/novel';
+import { resolve_books_for_open } from '../composables/useBookImport';
 import { useHotkeys } from '../composables/useHotkeys';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import * as dialog from '@tauri-apps/plugin-dialog';
@@ -56,24 +57,19 @@ register({
 });
 
 async function open_book_dialog() {
-	const selected = await dialog.open({
-		multiple: true,
-		filters: [
-			{
-				name: '电子书',
-				extensions: ['txt', 'epub'],
-			},
-		],
-	});
-	if (selected === null) return;
-	const paths = Array.isArray(selected) ? selected : [selected];
-	if (paths.length === 0) return;
-	// M6：多选一次打开 —— 全部加入书库，打开第一个文件
-	if (paths.length > 1) {
-		await Novel.batch_add(paths);
-		ElMessage.success(`已加入 ${paths.length} 本书籍`);
+	await open_imported_paths();
+}
+
+/** 走统一导入向导，入库后打开第一本（按路径排序） */
+async function open_imported_paths(initialSelections?: string[]) {
+	const files = await resolve_books_for_open(initialSelections);
+	if (!files || files.length === 0) return;
+
+	await Novel.add_book_files(files);
+	if (files.length > 1) {
+		ElMessage.success(`已加入 ${files.length} 本书籍`);
 	}
-	await fun_open_book(paths[0]);
+	await fun_open_book(files[0]);
 }
 
 async function close_book_confirm() {
@@ -124,17 +120,9 @@ onMounted(async () => {
 
 	event
 		.listen<Array<string>>('tauri://drag-drop', (e) => {
-			const paths = (e.payload as any).paths as Array<string>;
+			const paths = (e.payload as { paths?: string[] }).paths;
 			if (!paths || paths.length === 0) return;
-			// M6：拖入多个文件 —— 全部加入书库，打开第一个
-			if (paths.length > 1) {
-				void Novel.batch_add(paths).then(() => {
-					ElMessage.success(`已加入 ${paths.length} 本书籍`);
-					void fun_open_book(paths[0]);
-				});
-				return;
-			}
-			void fun_open_book(paths[0]);
+			void open_imported_paths(paths);
 		})
 		.then((unlisten) => {
 			unlisten_drag_drop = unlisten;

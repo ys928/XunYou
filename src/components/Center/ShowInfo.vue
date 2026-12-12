@@ -4,7 +4,7 @@
 <template>
   <div class="Init_info">
     <div class="shortcuts">
-      <div class="row"><span class="keys">Ctrl + O</span><span class="desc">打开小说</span></div>
+      <div class="row"><span class="keys">Ctrl + O</span><span class="desc">打开 / 导入书籍</span></div>
       <div class="row"><span class="keys">Ctrl + X</span><span class="desc">关闭当前</span></div>
       <div class="row"><span class="keys">← / ↑</span><span class="desc">上一页</span></div>
       <div class="row"><span class="keys">→ / ↓</span><span class="desc">下一页</span></div>
