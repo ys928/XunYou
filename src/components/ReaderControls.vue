@@ -155,7 +155,9 @@ function on_bar_pointer_up(e: PointerEvent) {
 		color: var(--text-color1);
 		font-size: 11px;
 		cursor: pointer;
-		transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
+		transition:
+			background-color 0.15s var(--ease),
+			color 0.15s var(--ease);
 
 		&:hover:not(:disabled) {
 			background: var(--hover-color);

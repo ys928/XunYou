@@ -14,11 +14,7 @@ export type Highlight = {
 };
 
 export function escapeHtml(text: string): string {
-	return text
-		.replace(/&/g, '&amp;')
-		.replace(/</g, '&lt;')
-		.replace(/>/g, '&gt;')
-		.replace(/"/g, '&quot;');
+	return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function mergeRanges(ranges: Array<{ start: number; end: number }>): Array<{ start: number; end: number }> {
@@ -94,9 +90,7 @@ function offsetInLineEl(lineEl: HTMLElement, container: Node, offset: number): n
 
 function lineIndexFromNode(container: HTMLElement, node: Node): number | null {
 	const el =
-		node.nodeType === Node.ELEMENT_NODE
-			? (node as Element).closest('.line')
-			: node.parentElement?.closest('.line');
+		node.nodeType === Node.ELEMENT_NODE ? (node as Element).closest('.line') : node.parentElement?.closest('.line');
 	if (!el || !container.contains(el)) return null;
 	const attr = (el as HTMLElement).dataset.line;
 	if (attr === undefined) return null;

@@ -146,9 +146,7 @@ async function proceed_from_sources() {
 	}
 }
 
-const confirm_total_pages = computed(() =>
-	Math.max(1, Math.ceil(confirm_rows.value.length / PAGE_SIZE)),
-);
+const confirm_total_pages = computed(() => Math.max(1, Math.ceil(confirm_rows.value.length / PAGE_SIZE)));
 
 const confirm_page_rows = computed(() => {
 	const start = (confirm_page.value - 1) * PAGE_SIZE;
@@ -266,11 +264,7 @@ function on_confirm_closed() {
 		</template>
 
 		<ul class="confirm-list">
-			<li
-				v-for="(row, idx) in confirm_page_rows"
-				:key="row.path"
-				class="confirm-item"
-			>
+			<li v-for="(row, idx) in confirm_page_rows" :key="row.path" class="confirm-item">
 				<span class="fmt" :class="row.format">{{ row.format === 'epub' ? 'EPUB' : 'TXT' }}</span>
 				<div class="meta">
 					<span class="name">{{ row.name }}</span>
@@ -288,12 +282,7 @@ function on_confirm_closed() {
 				<el-icon><ArrowLeft /></el-icon>
 			</button>
 			<span class="pager-text">第 {{ confirm_page }} / {{ confirm_total_pages }} 页</span>
-			<button
-				type="button"
-				class="pager-btn"
-				:disabled="confirm_page >= confirm_total_pages"
-				@click="confirm_page++"
-			>
+			<button type="button" class="pager-btn" :disabled="confirm_page >= confirm_total_pages" @click="confirm_page++">
 				<el-icon><ArrowRight /></el-icon>
 			</button>
 		</div>

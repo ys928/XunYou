@@ -44,9 +44,7 @@ export function useChromeAutoHide() {
 	const novel_store = useNovelStore();
 
 	// 自动隐藏生效条件：专注模式，或（开启偏好且正在阅读）
-	const autohide_active = computed(
-		() => layout_store.focusMode || (layout_store.chromeAutoHide && novel_store.isopen),
-	);
+	const autohide_active = computed(() => layout_store.focusMode || (layout_store.chromeAutoHide && novel_store.isopen));
 
 	if (!installed) {
 		installed = true;

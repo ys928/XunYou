@@ -229,7 +229,9 @@ export function paginateEpubChapter(
 
 	const { before, from } = splitUnitsAtCfi(units, measurer, alignTopCfi);
 	measurer.innerHTML = '';
-	const pagesBefore = before.length ? paginateUnitQueue(measurer, before, pageHeight, title) : { pages: [], startCfis: [] };
+	const pagesBefore = before.length
+		? paginateUnitQueue(measurer, before, pageHeight, title)
+		: { pages: [], startCfis: [] };
 	const pagesAfter = from.length
 		? paginateUnitQueue(measurer, from, pageHeight, title)
 		: { pages: [wholeChapterPage('', title)], startCfis: [alignTopCfi] };

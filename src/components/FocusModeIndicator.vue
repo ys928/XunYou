@@ -29,10 +29,13 @@ function flash_toast(entering: boolean) {
 		toast_hint.value = '';
 	}
 	toast_show.value = true;
-	toast_timer = window.setTimeout(() => {
-		toast_show.value = false;
-		toast_timer = undefined;
-	}, entering ? 2600 : 1600);
+	toast_timer = window.setTimeout(
+		() => {
+			toast_show.value = false;
+			toast_timer = undefined;
+		},
+		entering ? 2600 : 1600,
+	);
 }
 
 watch(

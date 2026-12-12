@@ -217,19 +217,43 @@ function close() {
 				<div class="hint">
 					{{ book_mode ? '当前编辑仅对本书生效，全局默认不变' : '当前编辑写入全局默认排版' }}
 				</div>
-				<button v-if="has_book_override" class="enc-btn" @click="clear_book_override">清除本书设置，恢复跟随全局</button>
+				<button v-if="has_book_override" class="enc-btn" @click="clear_book_override">
+					清除本书设置，恢复跟随全局
+				</button>
 			</div>
 			<div class="set_card">
 				<div class="label">字体大小</div>
-				<el-input-number v-model="font_size" :min="10" :max="25" class="setting-input-number" controls-position="right" />
+				<el-input-number
+					v-model="font_size"
+					:min="10"
+					:max="25"
+					class="setting-input-number"
+					controls-position="right"
+				/>
 			</div>
 			<div class="set_card">
 				<div class="label">字体粗细</div>
-				<el-input-number v-model="font_weight" :min="100" :max="900" :step="100" step-strictly class="setting-input-number" controls-position="right" />
+				<el-input-number
+					v-model="font_weight"
+					:min="100"
+					:max="900"
+					:step="100"
+					step-strictly
+					class="setting-input-number"
+					controls-position="right"
+				/>
 			</div>
 			<div class="set_card">
 				<div class="label">行高</div>
-				<el-input-number v-model="line_height" :min="10" :max="25" :step="1" step-strictly class="setting-input-number" controls-position="right" />
+				<el-input-number
+					v-model="line_height"
+					:min="10"
+					:max="25"
+					:step="1"
+					step-strictly
+					class="setting-input-number"
+					controls-position="right"
+				/>
 			</div>
 			<div class="set_card">
 				<div class="label">阅读模式</div>
@@ -317,7 +341,11 @@ function close() {
 			<!-- P0-6：编码入口从底栏迁到设置（次要位置），仅 TXT 生效 -->
 			<div class="set_card" v-if="novel_store.isopen && novel_store.format === 'txt'">
 				<div class="label">文件编码</div>
-				<button class="enc-btn" :title="'当前编码 ' + novel_store.encoding + ' · 显示乱码时可点击更换'" @click="novel_store.show_encoding_picker()">
+				<button
+					class="enc-btn"
+					:title="'当前编码 ' + novel_store.encoding + ' · 显示乱码时可点击更换'"
+					@click="novel_store.show_encoding_picker()"
+				>
 					{{ novel_store.encoding }} · 点击更换
 				</button>
 			</div>
@@ -362,7 +390,9 @@ function close() {
 			align-items: center;
 			justify-content: center;
 			cursor: pointer;
-			transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
+			transition:
+				background-color 0.15s var(--ease),
+				color 0.15s var(--ease);
 
 			&:hover {
 				background: var(--hover-color);
@@ -469,7 +499,9 @@ function close() {
 		color: var(--text-color1);
 		font-size: 12px;
 		cursor: pointer;
-		transition: background-color 0.18s var(--ease), color 0.18s var(--ease);
+		transition:
+			background-color 0.18s var(--ease),
+			color 0.18s var(--ease);
 
 		&:hover {
 			background: var(--hover-color);

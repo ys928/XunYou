@@ -86,13 +86,10 @@ function locate_current() {
 }
 
 // 打开书 / 章节变化 / 目录更新后自动跟随当前章（仅在未搜索过滤时）
-watch(
-	[() => novel_store.cata, () => novel_store.cur_ch_idx],
-	() => {
-		if (!novel_store.isopen || search_input.value) return;
-		locate_current();
-	},
-);
+watch([() => novel_store.cata, () => novel_store.cur_ch_idx], () => {
+	if (!novel_store.isopen || search_input.value) return;
+	locate_current();
+});
 
 // 初始挂载后按当前章定位一次（续读场景）
 onMounted(() => {
@@ -129,10 +126,7 @@ function search_fun() {
 			<!-- 虚拟模式：占位总高 + 绝对定位窗口切片 -->
 			<template v-if="use_virtual">
 				<div class="cata-spacer" :style="{ height: total_height + 'px' }">
-					<div
-						class="cata-window"
-						:style="{ top: virtual_start * ITEM_H + 'px' }"
-					>
+					<div class="cata-window" :style="{ top: virtual_start * ITEM_H + 'px' }">
 						<div
 							v-for="{ item } in visible_items"
 							:key="item.idx"

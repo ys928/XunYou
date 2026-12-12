@@ -183,7 +183,10 @@ export const useNovelStore = defineStore('novel', () => {
 	async function open(filepath: string, forced_encoding?: string) {
 		const b = await fs.exists(filepath);
 		if (!b) {
-			await dialog.message('文件不存在！可在「历史记录」中右键该书重新定位路径。', { title: '打开失败', kind: 'warning' });
+			await dialog.message('文件不存在！可在「历史记录」中右键该书重新定位路径。', {
+				title: '打开失败',
+				kind: 'warning',
+			});
 			return false;
 		}
 		if (filepath.toLowerCase().endsWith('.epub')) {

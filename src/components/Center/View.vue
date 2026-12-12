@@ -155,7 +155,6 @@ function isTypingTarget(target: EventTarget | null): boolean {
 onMounted(async () => {
 	novel_store.set_jump_fun(fun_jump);
 
-
 	const target = ref_book.value || ref_stage.value;
 	if (target) {
 		resizeObserver = new ResizeObserver(() => {
@@ -578,9 +577,7 @@ async function rebuildEpubFresh() {
 	const target = restore || novel_store.epub_cfi || '';
 	const { pages: built, anchorPageIndex } = await buildPages(target ? { epubCfi: target } : undefined);
 	if (!built.length) return;
-	const idx = target
-		? anchorPageIndex
-		: Math.min(findEpubPageByCfi(epub_page_cfis.value, target), built.length - 1);
+	const idx = target ? anchorPageIndex : Math.min(findEpubPageByCfi(epub_page_cfis.value, target), built.length - 1);
 	applyPageIndex(idx, built);
 }
 

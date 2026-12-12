@@ -1,44 +1,51 @@
 {
-  "name": "xunyou",
-  "private": true,
-  "version": "2.4.1",
-  "type": "module",
-  "scripts": {
-    "dev": "vite",
-    "build": "vue-tsc --noEmit && vite build",
-    "preview": "vite preview",
-    "tauri": "tauri",
-    "lint": "eslint .",
-    "format": "prettier --write .",
-    "format:check": "prettier --check ."
-  },
-  "dependencies": {
-    "@tauri-apps/api": "^2",
-    "@tauri-apps/plugin-clipboard-manager": "^2.5.0",
-    "@tauri-apps/plugin-dialog": "^2.9.0",
-    "@tauri-apps/plugin-fs": "^2.8.0",
-    "@tauri-apps/plugin-global-shortcut": "^2.4.1",
-    "@tauri-apps/plugin-opener": "^2.7.3",
-    "@tauri-apps/plugin-shell": "^2.6.0",
-    "@tauri-apps/plugin-window-state": "^2.5.1",
-    "element-plus": "^2.14.9",
-    "pinia": "^4.1.0",
-    "vue": "^3.5.47",
-    "vue-router": "^5.7.1"
-  },
-  "devDependencies": {
-    "@eslint/js": "^10.0.1",
-    "@tauri-apps/cli": "^2",
-    "@vitejs/plugin-vue": "^6.1.1",
-    "@vue/eslint-config-typescript": "^14.9.0",
-    "eslint": "^10.17.0",
-    "eslint-plugin-vue": "^10.13.0",
-    "prettier": "^3.10.2",
-    "sass": "^1.109.0",
-    "sass-loader": "^17.1.1",
-    "typescript": "~6.0.3",
-    "unplugin-element-plus": "^0.11.2",
-    "vite": "^8.4.2",
-    "vue-tsc": "^3.4.1"
-  }
+	"name": "xunyou",
+	"private": true,
+	"version": "2.4.1",
+	"type": "module",
+	"scripts": {
+		"dev": "vite",
+		"build": "vue-tsc --noEmit && vite build",
+		"preview": "vite preview",
+		"tauri": "tauri",
+		"lint": "eslint .",
+		"format": "prettier --write \"src/**/*.{vue,ts,tsx,js,css,scss}\" \"*.{html,ts,js,json,md}\" \".github/**/*.{yml,yaml}\"",
+		"format:check": "prettier --check \"src/**/*.{vue,ts,tsx,js,css,scss}\" \"*.{html,ts,js,json,md}\" \".github/**/*.{yml,yaml}\""
+	},
+	"prettier": {
+		"useTabs": true,
+		"tabWidth": 2,
+		"singleQuote": true,
+		"semi": true,
+		"printWidth": 120,
+		"endOfLine": "auto"
+	},
+	"dependencies": {
+		"@tauri-apps/api": "^2",
+		"@tauri-apps/plugin-clipboard-manager": "^2.5.0",
+		"@tauri-apps/plugin-dialog": "^2.9.0",
+		"@tauri-apps/plugin-fs": "^2.8.0",
+		"@tauri-apps/plugin-global-shortcut": "^2.4.1",
+		"@tauri-apps/plugin-opener": "^2.7.3",
+		"@tauri-apps/plugin-shell": "^2.6.0",
+		"@tauri-apps/plugin-window-state": "^2.5.1",
+		"element-plus": "^2.14.9",
+		"pinia": "^4.1.0",
+		"vue": "^3.5.47",
+		"vue-router": "^5.7.1"
+	},
+	"devDependencies": {
+		"@eslint/js": "^10.0.1",
+		"@tauri-apps/cli": "^2",
+		"@vitejs/plugin-vue": "^6.1.1",
+		"@vue/eslint-config-typescript": "^14.9.0",
+		"eslint": "^10.17.0",
+		"eslint-plugin-vue": "^10.13.0",
+		"prettier": "^3.10.2",
+		"sass": "^1.109.0",
+		"typescript": "~6.0.3",
+		"unplugin-element-plus": "^0.11.2",
+		"vite": "^8.4.2",
+		"vue-tsc": "^3.4.1"
+	}
 }

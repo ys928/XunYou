@@ -2,300 +2,300 @@
 
 :root,
 html.light {
-    --el-color-primary: var(--accent-strong);
-    --el-color-primary-light-3: color-mix(in srgb, var(--accent-strong) 72%, white);
-    --el-color-primary-light-5: color-mix(in srgb, var(--accent-strong) 50%, white);
-    --el-color-primary-light-7: color-mix(in srgb, var(--accent-strong) 28%, white);
-    --el-color-primary-light-8: color-mix(in srgb, var(--accent-strong) 16%, white);
-    --el-color-primary-light-9: color-mix(in srgb, var(--accent-strong) 8%, white);
-    --el-color-primary-dark-2: color-mix(in srgb, var(--accent-strong) 80%, black);
+	--el-color-primary: var(--accent-strong);
+	--el-color-primary-light-3: color-mix(in srgb, var(--accent-strong) 72%, white);
+	--el-color-primary-light-5: color-mix(in srgb, var(--accent-strong) 50%, white);
+	--el-color-primary-light-7: color-mix(in srgb, var(--accent-strong) 28%, white);
+	--el-color-primary-light-8: color-mix(in srgb, var(--accent-strong) 16%, white);
+	--el-color-primary-light-9: color-mix(in srgb, var(--accent-strong) 8%, white);
+	--el-color-primary-dark-2: color-mix(in srgb, var(--accent-strong) 80%, black);
 
-    --el-color-success: #5a7a5a;
-    --el-color-warning: #b8863a;
-    --el-color-danger: var(--error-color);
-    --el-color-error: var(--error-color);
-    --el-color-info: var(--text-color1);
+	--el-color-success: #5a7a5a;
+	--el-color-warning: #b8863a;
+	--el-color-danger: var(--error-color);
+	--el-color-error: var(--error-color);
+	--el-color-info: var(--text-color1);
 
-    --el-bg-color: var(--base-bgc);
-    --el-bg-color-page: var(--base-bgc1);
-    --el-bg-color-overlay: var(--surface-raised);
+	--el-bg-color: var(--base-bgc);
+	--el-bg-color-page: var(--base-bgc1);
+	--el-bg-color-overlay: var(--surface-raised);
 
-    --el-text-color-primary: var(--text-color);
-    --el-text-color-regular: var(--text-color1);
-    --el-text-color-secondary: var(--text-color1);
-    --el-text-color-placeholder: color-mix(in srgb, var(--text-color1) 65%, transparent);
-    --el-text-color-disabled: color-mix(in srgb, var(--text-color1) 45%, transparent);
+	--el-text-color-primary: var(--text-color);
+	--el-text-color-regular: var(--text-color1);
+	--el-text-color-secondary: var(--text-color1);
+	--el-text-color-placeholder: color-mix(in srgb, var(--text-color1) 65%, transparent);
+	--el-text-color-disabled: color-mix(in srgb, var(--text-color1) 45%, transparent);
 
-    --el-border-color: var(--border-color);
-    --el-border-color-light: var(--border-subtle);
-    --el-border-color-lighter: var(--border-subtle);
-    --el-border-color-extra-light: var(--hover-color);
-    --el-border-color-hover: color-mix(in srgb, var(--accent) 35%, var(--border-color));
-    --el-border-color-dark: color-mix(in srgb, var(--border-color) 70%, black);
+	--el-border-color: var(--border-color);
+	--el-border-color-light: var(--border-subtle);
+	--el-border-color-lighter: var(--border-subtle);
+	--el-border-color-extra-light: var(--hover-color);
+	--el-border-color-hover: color-mix(in srgb, var(--accent) 35%, var(--border-color));
+	--el-border-color-dark: color-mix(in srgb, var(--border-color) 70%, black);
 
-    --el-fill-color-blank: var(--surface);
-    --el-fill-color: var(--surface-raised);
-    --el-fill-color-light: var(--hover-color);
-    --el-fill-color-lighter: var(--hover-color);
-    --el-fill-color-extra-light: var(--accent-soft);
-    --el-fill-color-dark: var(--active-color);
-    --el-fill-color-darker: var(--active-color);
+	--el-fill-color-blank: var(--surface);
+	--el-fill-color: var(--surface-raised);
+	--el-fill-color-light: var(--hover-color);
+	--el-fill-color-lighter: var(--hover-color);
+	--el-fill-color-extra-light: var(--accent-soft);
+	--el-fill-color-dark: var(--active-color);
+	--el-fill-color-darker: var(--active-color);
 
-    --el-border-radius-base: var(--radius-sm);
-    --el-border-radius-small: 4px;
-    --el-border-radius-round: 999px;
+	--el-border-radius-base: var(--radius-sm);
+	--el-border-radius-small: 4px;
+	--el-border-radius-round: 999px;
 
-    --el-font-family: var(--font-ui);
-    --el-font-size-base: 13px;
+	--el-font-family: var(--font-ui);
+	--el-font-size-base: 13px;
 
-    --el-box-shadow: var(--shadow-sm);
-    --el-box-shadow-light: var(--shadow-sm);
-    --el-box-shadow-lighter: none;
-    --el-box-shadow-dark: var(--shadow-md);
+	--el-box-shadow: var(--shadow-sm);
+	--el-box-shadow-light: var(--shadow-sm);
+	--el-box-shadow-lighter: none;
+	--el-box-shadow-dark: var(--shadow-md);
 
-    --el-mask-color: rgba(0, 0, 0, 0.42);
-    --el-overlay-color-lighter: rgba(0, 0, 0, 0.38);
+	--el-mask-color: rgba(0, 0, 0, 0.42);
+	--el-overlay-color-lighter: rgba(0, 0, 0, 0.38);
 
-    --el-switch-on-color: color-mix(in srgb, var(--accent-strong) 78%, var(--active-color));
-    --el-switch-off-color: color-mix(in srgb, var(--border-color) 55%, var(--active-color));
+	--el-switch-on-color: color-mix(in srgb, var(--accent-strong) 78%, var(--active-color));
+	--el-switch-off-color: color-mix(in srgb, var(--border-color) 55%, var(--active-color));
 }
 
 html.dark {
-    color-scheme: dark;
+	color-scheme: dark;
 
-    --el-color-primary: var(--accent-strong);
-    --el-color-primary-light-3: color-mix(in srgb, var(--accent-strong) 72%, #1e1e1e);
-    --el-color-primary-light-5: color-mix(in srgb, var(--accent-strong) 50%, #1e1e1e);
-    --el-color-primary-light-7: color-mix(in srgb, var(--accent-strong) 28%, #1e1e1e);
-    --el-color-primary-light-8: color-mix(in srgb, var(--accent-strong) 14%, #1e1e1e);
-    --el-color-primary-light-9: color-mix(in srgb, var(--accent-strong) 8%, #1e1e1e);
-    --el-color-primary-dark-2: color-mix(in srgb, var(--accent-strong) 88%, white);
+	--el-color-primary: var(--accent-strong);
+	--el-color-primary-light-3: color-mix(in srgb, var(--accent-strong) 72%, #1e1e1e);
+	--el-color-primary-light-5: color-mix(in srgb, var(--accent-strong) 50%, #1e1e1e);
+	--el-color-primary-light-7: color-mix(in srgb, var(--accent-strong) 28%, #1e1e1e);
+	--el-color-primary-light-8: color-mix(in srgb, var(--accent-strong) 14%, #1e1e1e);
+	--el-color-primary-light-9: color-mix(in srgb, var(--accent-strong) 8%, #1e1e1e);
+	--el-color-primary-dark-2: color-mix(in srgb, var(--accent-strong) 88%, white);
 
-    --el-color-success: #6a9a6a;
-    --el-color-warning: #c9a04a;
-    --el-color-danger: var(--error-color);
-    --el-color-error: var(--error-color);
-    --el-color-info: var(--text-color1);
+	--el-color-success: #6a9a6a;
+	--el-color-warning: #c9a04a;
+	--el-color-danger: var(--error-color);
+	--el-color-error: var(--error-color);
+	--el-color-info: var(--text-color1);
 
-    --el-bg-color: var(--base-bgc);
-    --el-bg-color-page: var(--base-bgc1);
-    --el-bg-color-overlay: var(--surface-raised);
+	--el-bg-color: var(--base-bgc);
+	--el-bg-color-page: var(--base-bgc1);
+	--el-bg-color-overlay: var(--surface-raised);
 
-    --el-text-color-primary: var(--text-color);
-    --el-text-color-regular: var(--text-color1);
-    --el-text-color-secondary: var(--text-color1);
-    --el-text-color-placeholder: color-mix(in srgb, var(--text-color1) 55%, transparent);
-    --el-text-color-disabled: color-mix(in srgb, var(--text-color1) 40%, transparent);
+	--el-text-color-primary: var(--text-color);
+	--el-text-color-regular: var(--text-color1);
+	--el-text-color-secondary: var(--text-color1);
+	--el-text-color-placeholder: color-mix(in srgb, var(--text-color1) 55%, transparent);
+	--el-text-color-disabled: color-mix(in srgb, var(--text-color1) 40%, transparent);
 
-    --el-border-color: var(--border-color);
-    --el-border-color-light: var(--border-subtle);
-    --el-border-color-lighter: var(--border-subtle);
-    --el-border-color-extra-light: var(--hover-color);
-    --el-border-color-hover: color-mix(in srgb, var(--accent) 40%, var(--border-color));
-    --el-border-color-dark: color-mix(in srgb, var(--border-color) 60%, white);
+	--el-border-color: var(--border-color);
+	--el-border-color-light: var(--border-subtle);
+	--el-border-color-lighter: var(--border-subtle);
+	--el-border-color-extra-light: var(--hover-color);
+	--el-border-color-hover: color-mix(in srgb, var(--accent) 40%, var(--border-color));
+	--el-border-color-dark: color-mix(in srgb, var(--border-color) 60%, white);
 
-    --el-fill-color-blank: var(--surface);
-    --el-fill-color: var(--surface-raised);
-    --el-fill-color-light: var(--hover-color);
-    --el-fill-color-lighter: var(--hover-color);
-    --el-fill-color-extra-light: var(--accent-soft);
-    --el-fill-color-dark: var(--active-color);
-    --el-fill-color-darker: var(--active-color);
+	--el-fill-color-blank: var(--surface);
+	--el-fill-color: var(--surface-raised);
+	--el-fill-color-light: var(--hover-color);
+	--el-fill-color-lighter: var(--hover-color);
+	--el-fill-color-extra-light: var(--accent-soft);
+	--el-fill-color-dark: var(--active-color);
+	--el-fill-color-darker: var(--active-color);
 
-    --el-mask-color: rgba(0, 0, 0, 0.55);
-    --el-overlay-color-lighter: rgba(0, 0, 0, 0.48);
+	--el-mask-color: rgba(0, 0, 0, 0.55);
+	--el-overlay-color-lighter: rgba(0, 0, 0, 0.48);
 
-    --el-switch-on-color: color-mix(in srgb, var(--accent) 62%, var(--mih-color));
-    --el-switch-off-color: var(--mih-color);
+	--el-switch-on-color: color-mix(in srgb, var(--accent) 62%, var(--mih-color));
+	--el-switch-off-color: var(--mih-color);
 }
 
 /* 与 panel-shell / 抽屉一致的控件外观 */
 .el-button {
-    font-weight: 500;
-    transition:
-        background-color 0.18s var(--ease),
-        border-color 0.18s var(--ease),
-        color 0.18s var(--ease);
+	font-weight: 500;
+	transition:
+		background-color 0.18s var(--ease),
+		border-color 0.18s var(--ease),
+		color 0.18s var(--ease);
 }
 
 .el-button--default {
-    --el-button-bg-color: var(--surface);
-    --el-button-border-color: var(--border-color);
-    --el-button-text-color: var(--text-color1);
-    --el-button-hover-bg-color: var(--hover-color);
-    --el-button-hover-border-color: var(--border-color-hover);
-    --el-button-hover-text-color: var(--text-color);
+	--el-button-bg-color: var(--surface);
+	--el-button-border-color: var(--border-color);
+	--el-button-text-color: var(--text-color1);
+	--el-button-hover-bg-color: var(--hover-color);
+	--el-button-hover-border-color: var(--border-color-hover);
+	--el-button-hover-text-color: var(--text-color);
 }
 
 .el-button--primary {
-    --el-button-bg-color: var(--accent-strong);
-    --el-button-border-color: var(--accent-strong);
-    --el-button-text-color: var(--base-bgc);
-    --el-button-hover-bg-color: color-mix(in srgb, var(--accent-strong) 88%, white);
-    --el-button-hover-border-color: color-mix(in srgb, var(--accent-strong) 88%, white);
-    --el-button-hover-text-color: var(--base-bgc);
+	--el-button-bg-color: var(--accent-strong);
+	--el-button-border-color: var(--accent-strong);
+	--el-button-text-color: var(--base-bgc);
+	--el-button-hover-bg-color: color-mix(in srgb, var(--accent-strong) 88%, white);
+	--el-button-hover-border-color: color-mix(in srgb, var(--accent-strong) 88%, white);
+	--el-button-hover-text-color: var(--base-bgc);
 }
 
 html.dark .el-button--primary {
-    --el-button-text-color: var(--base-bgc1);
-    --el-button-hover-text-color: var(--base-bgc1);
+	--el-button-text-color: var(--base-bgc1);
+	--el-button-hover-text-color: var(--base-bgc1);
 }
 
 .el-input__wrapper,
 .el-textarea__inner {
-    box-shadow: 0 0 0 1px var(--el-border-color) inset;
-    transition: box-shadow 0.18s var(--ease);
+	box-shadow: 0 0 0 1px var(--el-border-color) inset;
+	transition: box-shadow 0.18s var(--ease);
 }
 
 .el-input__wrapper:hover,
 .el-textarea__inner:hover {
-    box-shadow: 0 0 0 1px var(--el-border-color-hover) inset;
+	box-shadow: 0 0 0 1px var(--el-border-color-hover) inset;
 }
 
 .el-input__wrapper.is-focus,
 .el-select__wrapper.is-focused,
 .el-input-number.is-focused .el-input__wrapper {
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 48%, var(--border-color)) inset;
+	box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 48%, var(--border-color)) inset;
 }
 
 .el-input__wrapper,
 .el-select__wrapper {
-    background-color: var(--surface);
+	background-color: var(--surface);
 }
 
 .el-input__inner {
-    color: var(--text-color);
+	color: var(--text-color);
 }
 
 .el-select__wrapper {
-    box-shadow: 0 0 0 1px var(--el-border-color) inset;
-    transition: box-shadow 0.18s var(--ease);
+	box-shadow: 0 0 0 1px var(--el-border-color) inset;
+	transition: box-shadow 0.18s var(--ease);
 }
 
 .el-select__wrapper:hover {
-    box-shadow: 0 0 0 1px var(--el-border-color-hover) inset;
+	box-shadow: 0 0 0 1px var(--el-border-color-hover) inset;
 }
 
 .el-input-number .el-input-number__decrease,
 .el-input-number .el-input-number__increase {
-    background-color: var(--surface);
-    border-color: var(--border-color);
-    color: var(--text-color1);
-    transition:
-        background-color 0.18s var(--ease),
-        color 0.18s var(--ease);
+	background-color: var(--surface);
+	border-color: var(--border-color);
+	color: var(--text-color1);
+	transition:
+		background-color 0.18s var(--ease),
+		color 0.18s var(--ease);
 }
 
 .el-input-number .el-input-number__decrease:hover,
 .el-input-number .el-input-number__increase:hover {
-    background-color: var(--hover-color);
-    color: var(--text-color);
+	background-color: var(--hover-color);
+	color: var(--text-color);
 }
 
 .el-switch__core {
-    border: 1px solid var(--border-color);
-    background-color: var(--el-switch-off-color);
+	border: 1px solid var(--border-color);
+	background-color: var(--el-switch-off-color);
 }
 
 .el-switch.is-checked .el-switch__core {
-    background-color: var(--el-switch-on-color);
-    border-color: color-mix(in srgb, var(--el-switch-on-color) 75%, var(--border-color));
+	background-color: var(--el-switch-on-color);
+	border-color: color-mix(in srgb, var(--el-switch-on-color) 75%, var(--border-color));
 }
 
 .el-switch__core .el-switch__action {
-    background-color: var(--base-bgc);
-    border: 1px solid color-mix(in srgb, var(--border-color) 55%, var(--text-color1));
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+	background-color: var(--base-bgc);
+	border: 1px solid color-mix(in srgb, var(--border-color) 55%, var(--text-color1));
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
 html.dark .el-switch__core .el-switch__action {
-    background-color: color-mix(in srgb, var(--text-color2) 82%, var(--surface-raised));
-    border-color: color-mix(in srgb, var(--text-color1) 42%, var(--border-color));
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+	background-color: color-mix(in srgb, var(--text-color2) 82%, var(--surface-raised));
+	border-color: color-mix(in srgb, var(--text-color1) 42%, var(--border-color));
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 
 /* 开启时圆钮略压暗，避免在亮色轨道上过于刺眼 */
 .el-switch.is-checked .el-switch__core .el-switch__action {
-    background-color: color-mix(in srgb, var(--base-bgc) 88%, var(--text-color1));
+	background-color: color-mix(in srgb, var(--base-bgc) 88%, var(--text-color1));
 }
 
 html.dark .el-switch.is-checked .el-switch__core .el-switch__action {
-    background-color: color-mix(in srgb, var(--text-color) 92%, var(--surface-raised));
-    border-color: color-mix(in srgb, var(--text-color1) 35%, var(--border-color));
+	background-color: color-mix(in srgb, var(--text-color) 92%, var(--surface-raised));
+	border-color: color-mix(in srgb, var(--text-color1) 35%, var(--border-color));
 }
 
 .el-dialog {
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--border-color);
-    box-shadow: var(--shadow-md);
+	border-radius: var(--radius-lg);
+	border: 1px solid var(--border-color);
+	box-shadow: var(--shadow-md);
 }
 
 .el-dialog__header {
-    padding-bottom: 8px;
-    margin-right: 0;
+	padding-bottom: 8px;
+	margin-right: 0;
 }
 
 .el-dialog__title {
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--text-color);
+	font-size: 14px;
+	font-weight: 500;
+	color: var(--text-color);
 }
 
 .el-message-box {
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--border-color);
-    box-shadow: var(--shadow-md);
+	border-radius: var(--radius-lg);
+	border: 1px solid var(--border-color);
+	box-shadow: var(--shadow-md);
 }
 
 .el-popper.is-light,
 .el-select__popper.el-popper,
 .el-dropdown__popper.el-popper {
-    border: 1px solid var(--border-color);
-    box-shadow: var(--shadow-md);
+	border: 1px solid var(--border-color);
+	box-shadow: var(--shadow-md);
 }
 
 .el-select-dropdown__item.is-selected {
-    color: var(--accent-strong);
-    font-weight: 500;
+	color: var(--accent-strong);
+	font-weight: 500;
 }
 
 .el-select-dropdown__item.hover,
 .el-select-dropdown__item:hover {
-    background-color: var(--hover-color);
+	background-color: var(--hover-color);
 }
 
 .el-select-dropdown__item.is-selected.hover,
 .el-select-dropdown__item.is-selected:hover {
-    background-color: color-mix(in srgb, var(--accent-soft) 55%, var(--hover-color));
+	background-color: color-mix(in srgb, var(--accent-soft) 55%, var(--hover-color));
 }
 
 .el-slider__runway {
-    background-color: var(--track-color);
+	background-color: var(--track-color);
 }
 
 .el-slider__bar {
-    background-color: color-mix(in srgb, var(--accent) 72%, var(--active-color));
+	background-color: color-mix(in srgb, var(--accent) 72%, var(--active-color));
 }
 
 .el-slider__button {
-    width: 14px;
-    height: 14px;
-    background-color: var(--surface-raised);
-    border: 2px solid color-mix(in srgb, var(--accent) 60%, var(--border-color));
-    box-shadow: none;
-    transition: border-color 0.18s var(--ease);
+	width: 14px;
+	height: 14px;
+	background-color: var(--surface-raised);
+	border: 2px solid color-mix(in srgb, var(--accent) 60%, var(--border-color));
+	box-shadow: none;
+	transition: border-color 0.18s var(--ease);
 }
 
 html.dark .el-slider__button {
-    background-color: color-mix(in srgb, var(--thumb-color) 30%, var(--surface-raised));
+	background-color: color-mix(in srgb, var(--thumb-color) 30%, var(--surface-raised));
 }
 
 .el-slider__button:hover,
 .el-slider__button.hover,
 .el-slider__button.dragging {
-    border-color: color-mix(in srgb, var(--accent-strong) 70%, var(--border-color));
+	border-color: color-mix(in srgb, var(--accent-strong) 70%, var(--border-color));
 }
 
 .el-slider__stop {
-    background-color: var(--border-color);
+	background-color: var(--border-color);
 }

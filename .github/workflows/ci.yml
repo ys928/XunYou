@@ -22,15 +22,16 @@ jobs:
           components: rustfmt
 
       - name: install dependencies (ubuntu only)
-        run: |
-          sudo apt update
-          sudo apt install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+        uses: ./.github/actions/setup-linux-tauri
 
       - name: install frontend dependencies
         run: bun install --frozen-lockfile
 
       - name: eslint
         run: bun run lint
+
+      - name: prettier
+        run: bun run format:check
 
       - name: rustfmt check
         run: cargo fmt --check

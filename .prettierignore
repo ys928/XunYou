@@ -1,4 +1,7 @@
+# Lockfile is tracked but not worth reformatting on every `bun run format`.
+bun.lock
+
+# Align with eslint.config.js ignores and Rust build artifacts.
 dist
 node_modules
-src-tauri/target
-bun.lock
+src-tauri

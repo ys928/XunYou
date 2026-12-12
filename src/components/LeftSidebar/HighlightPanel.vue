@@ -12,7 +12,17 @@ import {
 	exportHighlightsTxt,
 	type ExportBookMeta,
 } from '../../reader/highlights';
-import { ElScrollbar, ElPopover, ElMessage, ElInput, ElDialog, ElButton, ElDropdown, ElDropdownMenu, ElDropdownItem } from 'element-plus';
+import {
+	ElScrollbar,
+	ElPopover,
+	ElMessage,
+	ElInput,
+	ElDialog,
+	ElButton,
+	ElDropdown,
+	ElDropdownMenu,
+	ElDropdownItem,
+} from 'element-plus';
 
 const novel_store = useNovelStore();
 const library_store = useLibraryStore();
@@ -194,7 +204,8 @@ function books_for_export() {
 			format: novel_store.format,
 		};
 		const chapterTitle = (ch: number) =>
-			novel_store.cata.find((c) => c.idx === ch)?.title || (novel_store.format === 'epub' ? `第 ${ch + 1} 节` : `第 ${ch + 1} 章`);
+			novel_store.cata.find((c) => c.idx === ch)?.title ||
+			(novel_store.format === 'epub' ? `第 ${ch + 1} 节` : `第 ${ch + 1} 章`);
 		return [{ meta, highlights: [...novel_store.highlight], chapterTitle }];
 	}
 	return records_cache.value.map((rec) => ({
@@ -247,7 +258,11 @@ async function export_as(fmt: 'json' | 'md' | 'txt') {
 		<div class="panel-title">
 			<span>标注</span>
 			<div class="scope-tabs">
-				<button :class="{ on: scope === 'book' && novel_store.isopen }" :disabled="!novel_store.isopen" @click="scope = 'book'">
+				<button
+					:class="{ on: scope === 'book' && novel_store.isopen }"
+					:disabled="!novel_store.isopen"
+					@click="scope = 'book'"
+				>
 					本书
 				</button>
 				<button :class="{ on: scope === 'all' }" @click="scope = 'all'">全部</button>

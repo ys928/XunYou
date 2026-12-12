@@ -11,15 +11,15 @@ import { useLayoutStore, NavTab } from '../store/layout';
 import { useNovelStore } from '../store/novel';
 import { ElIcon } from 'element-plus';
 import {
-    Reading,
-    Compass,
-    Clock,
-    CollectionTag,
-    Tickets,
-    Search,
-    Setting,
-    Fold,
-    Expand,
+	Reading,
+	Compass,
+	Clock,
+	CollectionTag,
+	Tickets,
+	Search,
+	Setting,
+	Fold,
+	Expand,
 } from '@element-plus/icons-vue';
 
 const cursor_store = useCursorStore();
@@ -146,7 +146,12 @@ watch(
 						<el-icon size="18"><Tickets /></el-icon>
 						<span class="label">目录</span>
 					</button>
-					<button class="item" :class="{ active: is_active('find') }" title="正文搜索（Ctrl+F）" @click="on_rail_click('find')">
+					<button
+						class="item"
+						:class="{ active: is_active('find') }"
+						title="正文搜索（Ctrl+F）"
+						@click="on_rail_click('find')"
+					>
 						<el-icon size="18"><Search /></el-icon>
 						<span class="label">搜索</span>
 					</button>
