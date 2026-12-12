@@ -72,7 +72,7 @@ onUnmounted(clear_toast_timer);
 .focus-toast {
 	position: fixed;
 	left: 50%;
-	top: 14%;
+	top: calc(var(--titlebar-h, 36px) + 8px);
 	transform: translateX(-50%);
 	z-index: 3000;
 	display: inline-flex;
