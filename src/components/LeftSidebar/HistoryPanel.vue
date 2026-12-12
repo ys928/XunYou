@@ -418,7 +418,7 @@ function open_tag_from_menu() {
                         title="列表视图"
                         @click="library_store.viewMode = 'list'"
                     >
-                        <el-icon :size="14"><svg viewBox="0 0 1024 1024"><path d="M384 192h576q16 0 16 16t-16 16H384q-16 0-16-16t16-16zm0 304h576q16 0 16 16t-16 16H384q-16 0-16-16t16-16zm0 304h576q16 0 16 16t-16 16H384q-16 0-16-16t16-16zM64 192h64v32H64v-32zm0 304h64v32H64v-32zm0 304h64v32H64v-32z" fill="currentColor"/></svg></el-icon>
+                        <el-icon :size="14"><svg viewBox="0 0 1024 1024"><path d="M384 192h576q16 0 16 16t-16 16H384q-16 0-16-16t16-16zm0 304h576q16 0 16 16t-16 16H384q-16 0-16-16t16-16zm0 304h576q16 0 16 16t-16 16H384q-16 0-16-16t16-16zM64 192h64v32H64v-32zm0 304h64v32H64v-32zm0 304h64v32H64v-32z" fill="currentColor" /></svg></el-icon>
                         <span>列表</span>
                     </button>
                     <button
@@ -428,7 +428,7 @@ function open_tag_from_menu() {
                         title="网格视图"
                         @click="library_store.viewMode = 'grid'"
                     >
-                        <el-icon :size="14"><svg viewBox="0 0 1024 1024"><path d="M448 128v320H128V128h320zm448 0v320H576V128h320zM448 576v320H128V576h320zm448 0v320H576V576h320z" fill="currentColor"/></svg></el-icon>
+                        <el-icon :size="14"><svg viewBox="0 0 1024 1024"><path d="M448 128v320H128V128h320zm448 0v320H576V128h320zM448 576v320H128V576h320zm448 0v320H576V576h320z" fill="currentColor" /></svg></el-icon>
                         <span>网格</span>
                     </button>
                 </div>
@@ -443,7 +443,9 @@ function open_tag_from_menu() {
                         class="tag-chip"
                         :class="{ on: filter_tag === t }"
                         @click="library_store.filterTag = filter_tag === t ? '' : t"
-                    >{{ t }}</button>
+                    >
+{{ t }}
+</button>
                 </div>
             </div>
         </div>
@@ -464,7 +466,7 @@ function open_tag_from_menu() {
                     >
                         <span v-if="select_mode" class="sel-dot" :class="{ on: selected_ids.has(item.book_id) }" />
                         <div class="cover">
-                            <img v-if="covers[item.book_id]" :src="covers[item.book_id]" alt="" draggable="false" />
+                            <img v-if="covers[item.book_id]" :src="covers[item.book_id]" alt="" draggable="false">
                             <div v-else class="cover-fallback" :style="cover_style(item)">
                                 <span class="fb-char">{{ item.name.slice(0, 1) }}</span>
                                 <span class="fb-name">{{ item.name }}</span>
@@ -537,7 +539,9 @@ function open_tag_from_menu() {
                     class="tag-chip"
                     :class="{ on: tag_dialog.selected.includes(t) }"
                     @click="toggle_tag(t)"
-                >{{ t }}</button>
+                >
+{{ t }}
+</button>
                 <span v-if="all_tags.length === 0" class="tag-empty">暂无标签，可在下方新建</span>
             </div>
             <div class="tag-new-row">

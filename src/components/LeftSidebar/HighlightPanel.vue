@@ -227,10 +227,12 @@ async function export_as(fmt: 'json' | 'md' | 'txt') {
 		filters: [{ name: '标注导出', extensions: [export_ext[fmt]] }],
 	});
 	if (!path) return;
-	let body = '';
-	if (fmt === 'json') body = exportHighlightsJson(books);
-	else if (fmt === 'md') body = exportHighlightsMarkdown(books);
-	else body = exportHighlightsTxt(books);
+	const body =
+		fmt === 'json'
+			? exportHighlightsJson(books)
+			: fmt === 'md'
+				? exportHighlightsMarkdown(books)
+				: exportHighlightsTxt(books);
 	try {
 		await writeTextFile(path, body);
 		ElMessage.success('标注已导出');

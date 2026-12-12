@@ -24,6 +24,8 @@ export default defineConfigWithVueTs(
 			'vue/attributes-order': 'off',
 			'vue/first-attribute-linebreak': 'off',
 			'vue/block-order': 'off',
+			// Local book reader: EPUB/HTML rendering requires v-html on trusted file content.
+			'vue/no-v-html': 'off',
 			'@typescript-eslint/no-explicit-any': 'off',
 			'@typescript-eslint/no-unused-vars': [
 				'error',
