@@ -73,7 +73,6 @@ const layout_store = useLayoutStore();
 const auto_read_store = useAutoReadStore();
 const turn_zone_width = computed(() => `${Math.max(24, Math.min(160, layout_store.turnZoneWidth))}px`);
 
-const ref_div_content = ref() as Ref<HTMLElement>;
 const ref_book = ref() as Ref<HTMLElement>;
 const ref_stage = ref() as Ref<HTMLElement>;
 const ref_body = ref() as Ref<HTMLElement>;
@@ -897,7 +896,7 @@ async function onPositiveClick() {
 					}"
 				>
 					<div class="face front">
-						<div class="sheet-inner" ref="ref_div_content">
+						<div class="sheet-inner">
 							<div class="running-head">{{ frontView.page.title }}</div>
 							<div
 								class="sheet-body"

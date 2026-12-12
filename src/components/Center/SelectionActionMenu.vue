@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ComponentPublicInstance } from 'vue';
 import { useSelectionActionMenu } from '../../composables/useSelectionActionMenu';
 
 const props = defineProps<{
@@ -10,7 +11,12 @@ const emit = defineEmits<{
 	highlight: [];
 }>();
 
-const { menuRef, visible, hide, menuStyle } = useSelectionActionMenu(() => props.getRoot());
+const selectionMenu = useSelectionActionMenu(() => props.getRoot());
+const { visible, hide, menuStyle } = selectionMenu;
+
+function bindMenuRef(el: Element | ComponentPublicInstance | null) {
+	selectionMenu.menuRef.value = el instanceof HTMLElement ? el : null;
+}
 
 function onBookmark() {
 	hide();
@@ -28,7 +34,7 @@ defineExpose({ hide });
 <template>
 	<div
 		v-show="visible"
-		ref="menuRef"
+		:ref="bindMenuRef"
 		class="ctx-menu selection-action-menu"
 		:style="menuStyle()"
 		@mousedown.prevent

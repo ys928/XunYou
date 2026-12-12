@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Ref, onMounted, onUnmounted, ref, watch } from 'vue';
+import { onMounted, onUnmounted, ref, watch } from 'vue';
 import HistoryPanel from '../components/LeftSidebar/HistoryPanel.vue';
 import DiscoverPanel from '../components/LeftSidebar/DiscoverPanel.vue';
 import AppSettingsPanel from '../components/LeftSidebar/AppSettingsPanel.vue';
@@ -27,7 +27,6 @@ const layout_store = useLayoutStore();
 const novel_store = useNovelStore();
 
 const div_divid_line = ref();
-const div_content = ref() as Ref<HTMLElement>;
 
 // P0-3：左侧统一导航 —— 一级 NavRail（可折叠）+ 二级内容区（可独立关闭、可拖宽）
 // 旧「历史 / 目录 / 书签 / 搜索 / 工具箱」图标栏按新信息架构重组：
@@ -171,7 +170,6 @@ watch(
 		<div
 			class="SecondaryPane"
 			v-show="layout_store.secondaryOpen"
-			ref="div_content"
 			:style="{ width: layout_store.secondaryWidth + 'px' }"
 		>
 			<HistoryPanel v-if="layout_store.navTab === 'library'" variant="shelf" />
